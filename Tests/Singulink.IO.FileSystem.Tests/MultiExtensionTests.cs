@@ -468,9 +468,9 @@ public class MultiExtensionTests
             {
                 string absolute = format == PathFormat.Windows ? $@"C:\dir\{name}" : $"/dir/{name}";
 
-                IFilePath[] files = format == PathFormat.Universal ?
-                    [FilePath.ParseRelative($"dir/{name}", format)] :
-                    [FilePath.ParseRelative(name, format), FilePath.ParseAbsolute(absolute, format)];
+                IFilePath[] files = format == PathFormat.Universal
+                    ? [FilePath.ParseRelative($"dir/{name}", format)]
+                    : [FilePath.ParseRelative(name, format), FilePath.ParseAbsolute(absolute, format)];
 
                 foreach (var file in files)
                 {

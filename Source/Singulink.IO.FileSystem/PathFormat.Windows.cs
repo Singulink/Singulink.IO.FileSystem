@@ -76,8 +76,9 @@ public abstract partial class PathFormat
                 {
                     if (!collect)
                     {
-                        error = wantsError ?
-                            $"Invalid character '{name[idx]}' in entry name '{name}'. Invalid characters include: < > : \" | / \\" : "Invalid.";
+                        error = wantsError
+                            ? $"Invalid character '{name[idx]}' in entry name '{name}'. Invalid characters include: < > : \" | / \\"
+                            : "Invalid.";
                         return PathValidity.Basic;
                     }
 
@@ -91,8 +92,9 @@ public abstract partial class PathFormat
                 {
                     if (!collect)
                     {
-                        error = wantsError ?
-                            $"Invalid character '{name[idx]}' in entry name '{name}'. Invalid characters include: < > : \" | ? * / \\" : "Invalid.";
+                        error = wantsError
+                            ? $"Invalid character '{name[idx]}' in entry name '{name}'. Invalid characters include: < > : \" | ? * / \\"
+                            : "Invalid.";
                         return PathValidity.Basic;
                     }
 
@@ -129,7 +131,7 @@ public abstract partial class PathFormat
             return failed;
         }
 
-        internal override bool IsUncPath(string absoluteDisplayPath) => absoluteDisplayPath[1] != ':';
+        internal override bool IsUncPath(string path) => path[1] != ':';
 
         private protected override bool TrySplitAbsoluteRoot(ReadOnlySpan<char> path, out ReadOnlySpan<char> root, out ReadOnlySpan<char> rest, [NotNullWhen(false)] out string? error)
         {

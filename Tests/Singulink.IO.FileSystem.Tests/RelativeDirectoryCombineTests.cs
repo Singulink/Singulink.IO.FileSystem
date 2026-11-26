@@ -49,9 +49,9 @@ public class RelativeDirectoryCombineTests
         var dir = DirectoryPath.ParseRelative(baseDir, universalBase ? PathFormat.Universal : PathFormat.Windows, PathOptions.None);
         bool isFile = rooted[^1] is not '\\';
 
-        IRelativePath expected = isFile ?
-            FilePath.ParseRelative(rooted, PathFormat.Windows, PathOptions.None) :
-            DirectoryPath.ParseRelative(rooted, PathFormat.Windows, PathOptions.None);
+        IRelativePath expected = isFile
+            ? FilePath.ParseRelative(rooted, PathFormat.Windows, PathOptions.None)
+            : DirectoryPath.ParseRelative(rooted, PathFormat.Windows, PathOptions.None);
 
         var combined = dir.Combine(expected);
 

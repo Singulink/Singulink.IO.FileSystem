@@ -47,7 +47,9 @@ public partial interface IRelativeDirectoryPath
             return (IRelativeDirectoryPath)Combine(DirectoryPath.ParseRelative(path, format, options), nameof(path));
         }
 
+#pragma warning disable SA1315 // Public API through the interface: a rename would change the parameter name its null check reports
         public IRelativeFilePath Combine(IRelativeFilePath file) => (IRelativeFilePath)Combine((IRelativePath)file);
+#pragma warning restore SA1315
 
         public IRelativeFilePath CombineFile(ReadOnlySpan<char> path, PathFormat format, PathOptions options)
         {

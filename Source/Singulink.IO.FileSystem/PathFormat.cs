@@ -577,14 +577,14 @@ public abstract partial class PathFormat
     {
         // A multi-extension is a lone dot or parts that each are a dot followed by at least one character other than a dot. A single extension is a dot
         // followed by zero or more characters other than a dot.
-        bool isShaped = allowMulti ?
-            extension is "." || (extension is ['.', .., not '.'] && !extension.Contains("..", StringComparison.Ordinal)) :
-            extension is ['.', .. var rest] && !rest.Contains('.');
+        bool isShaped = allowMulti
+            ? extension is "." || (extension is ['.', .., not '.'] && !extension.Contains("..", StringComparison.Ordinal))
+            : extension is ['.', .. var rest] && !rest.Contains('.');
 
         if (!isShaped) {
-            error = allowMulti ?
-                "it must be a lone dot '.' or start with a dot and have a character other than a dot after every dot (e.g. \".gz\" or \".tar.gz\")." :
-                "it must start with a dot '.' and have no other dots.";
+            error = allowMulti
+                ? "it must be a lone dot '.' or start with a dot and have a character other than a dot after every dot (e.g. \".gz\" or \".tar.gz\")."
+                : "it must start with a dot '.' and have no other dots.";
 
             return false;
         }
