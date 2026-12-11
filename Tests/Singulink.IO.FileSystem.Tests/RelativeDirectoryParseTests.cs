@@ -160,9 +160,13 @@ public class RelativeDirectoryParseTests
         Should.Throw<ArgumentException>(() => DirectoryPath.ParseRelative("/test/NUL", PathFormat.Windows, PathOptions.NoReservedDeviceNames));
         Should.Throw<ArgumentException>(() => DirectoryPath.ParseRelative("PRN/test", PathFormat.Windows, PathOptions.NoReservedDeviceNames));
         Should.Throw<ArgumentException>(() => DirectoryPath.ParseRelative("/test/LPT5/test2", PathFormat.Windows, PathOptions.NoReservedDeviceNames));
+        Should.Throw<ArgumentException>(() => DirectoryPath.ParseRelative("/COM\u00B9/", PathFormat.Windows, PathOptions.NoReservedDeviceNames));
+        Should.Throw<ArgumentException>(() => DirectoryPath.ParseRelative("/test/lpt\u00B3", PathFormat.Windows, PathOptions.NoReservedDeviceNames));
+        Should.Throw<ArgumentException>(() => DirectoryPath.ParseRelative("com\u00B2.txt/test", PathFormat.Windows, PathOptions.NoReservedDeviceNames));
 
         Should.NotThrow(() => DirectoryPath.ParseRelative("/COM0/", PathFormat.Windows, PathOptions.NoReservedDeviceNames));
         Should.NotThrow(() => DirectoryPath.ParseRelative("/LPT0/", PathFormat.Windows, PathOptions.NoReservedDeviceNames));
+        Should.NotThrow(() => DirectoryPath.ParseRelative("/COM\u2074/", PathFormat.Windows, PathOptions.NoReservedDeviceNames));
     }
 
     [TestMethod]

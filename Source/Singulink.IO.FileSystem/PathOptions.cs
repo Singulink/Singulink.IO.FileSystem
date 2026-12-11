@@ -32,7 +32,10 @@ public enum PathOptions
     /// <summary>
     /// <para>Disallows entry names that match reserved device names. This flag has no effect on the <see cref="PathFormat.Unix"/> path format.</para>
     /// <para>Reserved device names in paths can cause problems for many Windows applications and are not supported by File Explorer. Reserved device
-    /// names include CON, PRN, AUX, NUL, COM1 to COM9 and LPT1 to LPT9.</para>
+    /// names include CON, PRN, AUX, NUL, COM1 to COM9, LPT1 to LPT9, and COM or LPT followed by a superscript 1, 2 or 3
+    /// (COM&#xB9;, COM&#xB2;, COM&#xB3;, LPT&#xB9;, LPT&#xB2; and LPT&#xB3;). Newer versions of Windows let programs create most of these names
+    /// inside a directory, but File Explorer and many other programs still can't create or open such files, and other versions of Windows reserve them,
+    /// so this flag refuses them regardless.</para>
     /// </summary>
     NoReservedDeviceNames = 1 << 8,
 

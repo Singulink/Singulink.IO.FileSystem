@@ -4,7 +4,7 @@
 
 Every absolute directory exposes a complete set of twelve enumeration methods that differ in what they return and which kinds of entries they include. All of them return <xref:System.Collections.Generic.IEnumerable`1> and stream lazily; iteration touches the file system as you go.
 
-### The Method Grid
+### Method Grid
 
 The enumeration methods on <xref:Singulink.IO.IAbsoluteDirectoryPath> fall into a clean grid:
 
@@ -25,7 +25,7 @@ Decide along two axes:
 2. **What kind of entries?**
    - Files only / directories only / either: pick the matching variant.
 
-Use the `Info` variants when you'll read attributes, sizes or timestamps from each result; they save a stat per entry compared to calling <xref:Singulink.IO.IAbsolutePath.GetInfo*?displayProperty=nameWithType> afterwards.
+Use the `Info` variants when you'll read attributes, sizes or timestamps from each result. Compared with calling <xref:Singulink.IO.IAbsolutePath.GetInfo*?displayProperty=nameWithType> on each result afterwards, they save a stat per entry.
 
 ```csharp
 // Just paths:
@@ -85,7 +85,7 @@ foreach (IAbsoluteFilePath cs in repoRoot.GetChildFiles("*.cs", opts))
 
 ## Inaccessible Directories
 
-When recursive searches encounter a directory the process can't read, you have three behaviors via <xref:Singulink.IO.InaccessibleSearchBehavior>:
+When a recursive search meets a directory that the process can't read, <xref:Singulink.IO.InaccessibleSearchBehavior> gives you three behaviors to choose from:
 
 | Value | Behavior |
 |-------|----------|
@@ -104,13 +104,13 @@ long total = profile.GetChildFiles("*", resilient).Sum(f => f.Length);
 ```
 
 > [!NOTE]
-> <xref:Singulink.IO.InaccessibleSearchBehavior.ThrowForSearchDir> is the friendliest, least surprising default: you reliably get notified if the path you handed in is unreadable, but missing permissions deep in the tree don't blow up an otherwise-valid search. This behavior differs from `System.IO`, which only supports the other two options and the default depends on which API you call.
+> <xref:Singulink.IO.InaccessibleSearchBehavior.ThrowForSearchDir> is the friendliest, least surprising default: you reliably get notified if the path you handed in is unreadable, but missing permissions deep in the tree don't blow up an otherwise-valid search. `System.IO` supports only the other two options, and its default depends on which API you call.
 
-When a search throws because of inaccessibility, the exception is <xref:Singulink.IO.UnauthorizedIOAccessException>. See [Exception Handling](exception-handling.md).
+A search that throws because a directory is inaccessible throws an <xref:Singulink.IO.UnauthorizedIOAccessException>. See [Handling Errors](exception-handling.md).
 
 ## Relative Enumeration
 
-The `GetRelative*` methods return relative paths instead of absolute ones, useful when you'll move/copy/store the results relative to the search root:
+The `GetRelative*` methods return relative paths instead of absolute ones. That is useful when you move, copy or store the results relative to the search root:
 
 ```csharp
 IAbsoluteDirectoryPath src = appBase.CombineDirectory("source");
@@ -127,7 +127,7 @@ foreach (IRelativeFilePath rel in src.GetRelativeChildFiles("*", opts))
 
 #### GetRelative* with a Search Location
 
-<xref:Singulink.IO.IAbsoluteDirectoryPath.GetRelativeFiles*> (and the <xref:Singulink.IO.IAbsoluteDirectoryPath.GetRelativeDirectories*> / <xref:Singulink.IO.IAbsoluteDirectoryPath.GetRelativeEntries*> variants) start the search inside a `searchLocation` that is relative to the outer directory, while keeping every returned path relative to that **outer** directory.
+<xref:Singulink.IO.IAbsoluteDirectoryPath.GetRelativeFiles*> (and the <xref:Singulink.IO.IAbsoluteDirectoryPath.GetRelativeDirectories*> / <xref:Singulink.IO.IAbsoluteDirectoryPath.GetRelativeEntries*> variants) start the search inside a `searchLocation`, given relative to the directory that you call them on (the outer directory). Every path they return is still relative to that **outer** directory.
 
 When `searchLocation` points to a sub-directory of the outer directory, the behavior is straightforward:
 
@@ -144,10 +144,10 @@ foreach (IRelativeFilePath f in outerDir.GetRelativeFiles(sub, "*.json"))
 
 #### Searching in a Parent Directory
 
-`searchLocation` may also point upward via `..` segments. The search then runs *outside* of the outer directory, but results are still expressed relative to it. Because some matches may live inside the same subtree the outer directory is in, the library applies the following rule when constructing each returned path:
+`searchLocation` may also point upward with `..` segments. The search then runs *outside* of the outer directory, but the results are still relative to it. Because some matches may live inside the same subtree that the outer directory is in, the library builds each returned path by this rule:
 
 - For a match whose absolute path is **inside the outer directory**, the upward navigation cancels out and the result is a clean forward-only relative path.
-- For a match whose absolute path is **not inside the outer directory**, the result is a relative path that begins with as many `..` segments as needed to walk back out to the search location.
+- For a match whose absolute path is **not inside the outer directory**, the result is a relative path that begins with as many `..` segments as it takes to climb from the outer directory to a directory that contains the match.
 
 Example: searching the parent directory of `/repo/src` with `searchLocation = ".."`:
 
@@ -166,7 +166,7 @@ foreach (IRelativeFilePath f in outerDir.GetRelativeFiles(up, "*.md", new Search
 }
 ```
 
-The same rule scales to deeper navigation (`../..`, `../../..`) and to a rooted search location: `searchLocation` rooted to the file system root means the search runs from the root, and each result is given as many leading `..` segments as required to reach the outer directory.
+The same rule scales to deeper navigation (`../..`, `../../..`) and to a rooted search location. When `searchLocation` is rooted to the file system root, the search runs from the root, and each result outside the outer directory gets as many leading `..` segments as it takes to climb from the outer directory to a directory that contains the match.
 
 > [!TIP]
 > Use this overload when you have a stable "anchor" directory (your outer directory) but the actual search location is computed at runtime. Every result you store, log or compare is anchored against the same reference point regardless of where the search ran.
@@ -191,7 +191,7 @@ catch (UnauthorizedIOAccessException ex)
 
 Two guides pair closely with enumeration:
 
-- [Cached Entry Info](cached-entry-info.md): make the most of the `*Info` variants.
-- [Exception Handling](exception-handling.md): handle search-time errors cleanly.
+- [Reading Metadata in One Call](cached-entry-info.md): make the most of the `*Info` variants.
+- [Handling Errors](exception-handling.md): handle search-time errors cleanly.
 
 </div>

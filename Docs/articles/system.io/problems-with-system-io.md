@@ -15,7 +15,7 @@ OpenLog(@"C:\Logs");           // path points to a directory: runtime IOExceptio
 OpenLog("relative\\file.log"); // resolved against whatever the CWD happens to be: surprise!
 ```
 
-This library encodes those facts in the type system: paths are <xref:Singulink.IO.IAbsoluteFilePath>, <xref:Singulink.IO.IAbsoluteDirectoryPath>, <xref:Singulink.IO.IRelativeFilePath> or <xref:Singulink.IO.IRelativeDirectoryPath>. The bugs above are compile errors. See [Path Types](../guides/path-types.md).
+This library encodes those facts in the type system: paths are <xref:Singulink.IO.IAbsoluteFilePath>, <xref:Singulink.IO.IAbsoluteDirectoryPath>, <xref:Singulink.IO.IRelativeFilePath> or <xref:Singulink.IO.IRelativeDirectoryPath>. The bugs above are compile errors. See [How Paths Work](../guides/path-types.md).
 
 ## Silent Path Modification
 
@@ -32,7 +32,7 @@ File.Exists(path);     // false: trimmed path doesn't match what was created
 File.OpenRead(path);   // FileNotFoundException
 ```
 
-This library never alters named segments. By default it rejects such inputs at parse time with a clear message; with <xref:Singulink.IO.PathOptions.None?displayProperty=nameWithType> it preserves them exactly. See [Parsing Paths](../guides/parsing-paths.md) and [PathOptions](../guides/path-options.md).
+This library never alters named segments. By default it rejects such inputs at parse time with a clear message; with <xref:Singulink.IO.PathOptions.None?displayProperty=nameWithType> it preserves them exactly. See [Parsing Paths](../guides/parsing-paths.md) and [Choosing Path Options](../guides/path-options.md).
 
 ## Unable to Open Existing Files
 
@@ -52,7 +52,7 @@ using FileStream stream = file.OpenStream();
 File.OpenRead(file.PathExport);
 ```
 
-See [Path Formats](../guides/path-formats.md).
+See [Windows, Unix and Portable Paths](../guides/path-formats.md).
 
 ## File / Directory Confusion
 
@@ -60,7 +60,7 @@ See [Path Formats](../guides/path-formats.md).
 
 <xref:System.IO.File.Delete*?displayProperty=nameWithType> on a directory throws <xref:System.UnauthorizedAccessException> on Windows. <xref:System.IO.Directory.Delete*?displayProperty=nameWithType> on a file throws <xref:System.IO.IOException> with the message "directory name is invalid". Neither matches what you'd expect, and the behavior differs across platforms.
 
-The library's <xref:Singulink.IO.EntryState> explicitly distinguishes "doesn't exist" from "wrong type", and the type system prevents the cross-typed <xref:Singulink.IO.IAbsolutePath.Attributes?displayProperty=nameWithType> mistake entirely. See [Cached Entry Info](../guides/cached-entry-info.md) and [Working with Files](../guides/file-operations.md).
+The library's <xref:Singulink.IO.EntryState> explicitly distinguishes "doesn't exist" from "wrong type", and the type system prevents the cross-typed <xref:Singulink.IO.IAbsolutePath.Attributes?displayProperty=nameWithType> mistake entirely. See [Reading Metadata in One Call](../guides/cached-entry-info.md) and [Working with Files](../guides/file-operations.md).
 
 ## Directory.GetParent Quirks
 
@@ -85,7 +85,7 @@ This pattern is a frequent source of silent bugs after files are moved or pasted
 
 <xref:System.IO.FileInfo> and <xref:System.IO.DirectoryInfo> are designed in a peculiar way:
 
-- They can be **constructed for paths that don't exist**. Property access lazily queries the file system on first read and may surprise-throw.
+- They can be **constructed for paths that don't exist**. Property access lazily queries the file system on first read and may throw unexpectedly.
 - Properties are **mutable**. Setting a property invalidates the cached state, causing the next access to re-query.
 - Reading <xref:System.IO.FileSystemInfo.Attributes?displayProperty=nameWithType> from a <xref:System.IO.FileInfo> whose path is actually a directory **succeeds**, returning the directory's attributes, even though <xref:System.IO.FileInfo.Exists?displayProperty=nameWithType> is `false`.
 
@@ -97,7 +97,7 @@ The library's <xref:Singulink.IO.CachedEntryInfo> (with <xref:Singulink.IO.Cache
 - Properties are read-only and represent a consistent snapshot.
 - Mutations go through the path object; <xref:Singulink.IO.CachedEntryInfo.Refresh*?displayProperty=nameWithType> is an explicit re-query.
 
-See [Cached Entry Info](../guides/cached-entry-info.md).
+See [Reading Metadata in One Call](../guides/cached-entry-info.md).
 
 ## Mixed and Inconsistent Exception Types
 
@@ -110,7 +110,7 @@ This library normalizes both:
 - Parse-time errors are always <xref:System.ArgumentException> (and subtypes).
 - I/O-time errors are always <xref:System.IO.IOException> (and subtypes), including <xref:Singulink.IO.UnauthorizedIOAccessException> for permission failures.
 
-A single `catch (IOException)` covers every I/O failure, and the exception type for a given failure is the same on every platform. See [Exception Handling](../guides/exception-handling.md).
+A single `catch (IOException)` covers every I/O failure, and the exception type for a given failure is the same on every platform. See [Handling Errors](../guides/exception-handling.md).
 
 ## Cross-Platform Inconsistencies
 
@@ -124,11 +124,11 @@ The library:
 - Provides explicit <xref:Singulink.IO.PathFormat.Windows?displayProperty=nameWithType> and <xref:Singulink.IO.PathFormat.Unix?displayProperty=nameWithType> formats, plus a <xref:Singulink.IO.PathFormat.Universal?displayProperty=nameWithType> format that is portable across platforms.
 - Validates entries against the strictest rules when using <xref:Singulink.IO.PathFormat.Universal?displayProperty=nameWithType>, so anything that parses is guaranteed to work everywhere.
 
-See [Path Formats](../guides/path-formats.md) and [Searching and Enumeration](../guides/searching-and-enumeration.md).
+See [Windows, Unix and Portable Paths](../guides/path-formats.md) and [Searching and Enumeration](../guides/searching-and-enumeration.md).
 
 ## DriveInfo Limitations
 
-Available/used space in `System.IO` only comes from <xref:System.IO.DriveInfo>, which has three problems:
+In `System.IO`, available and used space come only from <xref:System.IO.DriveInfo>, which has three problems:
 
 1. **Drives are a Windows concept.** Unix mount points don't fit.
 2. **UNC paths are not supported.** `new DriveInfo(@"\\server\share")` doesn't work.
@@ -137,8 +137,8 @@ Available/used space in `System.IO` only comes from <xref:System.IO.DriveInfo>, 
 This library moves disk-space data onto every <xref:Singulink.IO.IAbsoluteDirectoryPath>, where it can answer the question for the actual location:
 
 ```csharp
-target.GetLastExistingDirectory().AvailableFreeSpace;   // works for UNC, mounts and quotas
-DirectoryPath.GetMountingPoints();                      // cross-platform DriveInfo.GetDrives()
+long free = target.GetLastExistingDirectory().AvailableFreeSpace;   // works for UNC, mounts and quotas
+DirectoryPath.GetMountingPoints();                                  // cross-platform DriveInfo.GetDrives()
 ```
 
 See [Drive and Disk Information](../guides/drive-and-disk-info.md).
@@ -147,22 +147,28 @@ See [Drive and Disk Information](../guides/drive-and-disk-info.md).
 
 UNC paths trip up many `System.IO` methods. There is no global guarantee that an arbitrary `System.IO` API works correctly with `\\server\share\...`.
 
-This library treats UNC as a first-class citizen. <xref:Singulink.IO.IAbsolutePath.IsUnc?displayProperty=nameWithType> reports it, every operation supports it, disk-space queries work as expected. See [Drive and Disk Information](../guides/drive-and-disk-info.md).
+This library treats UNC as a first-class citizen. <xref:Singulink.IO.IAbsolutePath.IsUnc?displayProperty=nameWithType> reports it, every operation supports it, and disk-space queries work as expected. See [Drive and Disk Information](../guides/drive-and-disk-info.md).
 
 ## And More
 
-The list above is a sampling, not a survey. There are countless smaller pitfalls in `System.IO` (stream lifetime around <xref:System.IO.FileInfo.Open*?displayProperty=nameWithType>, inconsistent behavior of <xref:System.IO.Path.GetFullPath*?displayProperty=nameWithType> for relative paths with no current directory, <xref:System.IO.Path.Combine*?displayProperty=nameWithType> discarding earlier segments when a later one is rooted, <xref:System.IO.EnumerationOptions.MatchCasing?displayProperty=nameWithType> defaults), and more discovered the longer you use it. Getting all of this right consistently is hard, especially in cross-platform code, and you can spend a lot of time and energy chasing edge cases that the library design simply doesn't have.
+The list above is a sampling, not a survey. `System.IO` has countless smaller pitfalls, and you discover more the longer you use it. A few of them:
+
+- stream lifetime around <xref:System.IO.FileInfo.Open*?displayProperty=nameWithType>;
+- inconsistent behavior of <xref:System.IO.Path.GetFullPath*?displayProperty=nameWithType> for relative paths with no current directory;
+- <xref:System.IO.Path.Combine*?displayProperty=nameWithType> discarding earlier segments when a later one is rooted;
+- <xref:System.IO.EnumerationOptions.MatchCasing?displayProperty=nameWithType> defaults.
+
+Getting all of this right consistently is hard, especially in cross-platform code, and you can spend a lot of time and energy chasing edge cases that the library design simply doesn't have.
 
 If you want a quick walk-through of how the library wants to be used instead, start at [Getting Started](../guides/getting-started.md).
 
 ## Further Reading
 
-The full set of guides covers each topic above in depth:
+Each group of guides starts with the page to read first:
 
-- [Getting Started](../guides/getting-started.md): installation and a 30-second tour.
-- [Path Types](../guides/path-types.md), [Parsing Paths](../guides/parsing-paths.md), [PathOptions](../guides/path-options.md), [Path Formats](../guides/path-formats.md).
-- [Combining and Navigating Paths](../guides/combining-and-navigating.md), [File Names and Extensions](../guides/file-names-and-extensions.md), [Special Locations](../guides/special-locations.md).
-- [Working with Files](../guides/file-operations.md), [Working with Directories](../guides/directory-operations.md), [Searching and Enumeration](../guides/searching-and-enumeration.md).
-- [Drive and Disk Information](../guides/drive-and-disk-info.md), [Cached Entry Info](../guides/cached-entry-info.md), [Exception Handling](../guides/exception-handling.md), [Interop and Migration](../guides/interop-and-migration.md).
+- [Getting Started](../guides/getting-started.md): installation and a 30-second tour, then [How Paths Work](../guides/path-types.md) and [Handling Errors](../guides/exception-handling.md).
+- [Parsing Paths](../guides/parsing-paths.md): the first page on working with paths.
+- [Working with Files](../guides/file-operations.md): the first page on working with the file system.
+- [Moving From System.IO](interop-and-migration.md): how to move existing `System.IO` code over, one boundary at a time.
 
 </div>

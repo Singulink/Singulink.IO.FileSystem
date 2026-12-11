@@ -117,6 +117,84 @@ public partial interface IAbsoluteDirectoryPath : IAbsolutePath, IDirectoryPath
     void MoveTo(IAbsoluteDirectoryPath destinationDir);
 
     /// <summary>
+    /// Moves the directory to a new location on the same volume that nothing exists at, in such a way that, of several attempts to move the same
+    /// directory at the same time, at most one succeeds, and returns the outcome instead of throwing if the directory was not moved because something
+    /// was not found, the destination exists, the directory or something in it is in use, or its deletion is pending.
+    /// </summary>
+    /// <param name="destinationDir">The new location for the directory, which must be on the same volume as the directory. It is the path that the
+    /// directory itself gets, not the directory that it is moved into.</param>
+    /// <returns>The outcome, whose <see cref="DirectoryMoveResult.Status"/> is <see cref="DirectoryMoveStatus.Moved"/> if the directory was moved;
+    /// otherwise the reason that it was not.</returns>
+    /// <remarks>
+    /// <para>
+    /// This is for directories what <see cref="IAbsoluteFilePath.TryMoveToExclusive"/> is for files, without the option to overwrite: a directory is
+    /// never moved onto anything. The directory is renamed with everything in it and is never copied, so a destination on another volume throws an
+    /// <see cref="IOException"/>, as it does from <see cref="MoveTo"/>: that is a mistake in the paths and not an outcome that trying again changes.
+    /// Where <see cref="MoveTo"/> throws a <see cref="DirectoryNotFoundException"/> that does not say what was not found, or an <see
+    /// cref="IOException"/> for an existing destination or for a directory in use, this method returns a <see cref="DirectoryMoveResult"/> and
+    /// allocates nothing, and a move that succeeds allocates nothing either. Every other failure throws. A caller that gives up on a status gets the
+    /// exception for it from <see cref="DirectoryMoveResult.ThrowIfFailed"/>.</para>
+    /// <para>
+    /// The result says what was not found. <see cref="DirectoryMoveStatus.SourceNotFound"/> means that the parent directory of the directory exists
+    /// and the directory is not in it, which is what a party that loses gets once another party has moved it. <see
+    /// cref="DirectoryMoveStatus.SourceParentNotFound"/> means that the parent directory itself was not found, such as when its volume is not there,
+    /// and says nothing about the directory. <see cref="DirectoryMoveStatus.DestinationParentNotFound"/> means that the directory exists and the
+    /// directory it was to be moved into does not, so the caller can create that one and try again. If more than one of them is the case, what is
+    /// wrong with the directory is returned before what is wrong with the destination.</para>
+    /// <para>
+    /// The destination is never replaced and nothing is merged into it. <see cref="DirectoryMoveStatus.DestinationExists"/> is returned for a file, a
+    /// symbolic link and a directory alike, including an empty directory, which a plain rename replaces on Unix. An existing destination is refused as
+    /// part of the rename, so that of several parties that move different directories to the same destination at the same time one succeeds and the
+    /// others get that result: on Windows, on Linux (<c>renameat2</c> with <c>RENAME_NOREPLACE</c>) and on Apple platforms (<c>renamex_np</c> with
+    /// <c>RENAME_EXCL</c>). The guarantee is weaker on other Unix platforms and on file systems that do not support that (NFS on Linux and exFAT on
+    /// macOS, for example): there the destination is checked before the rename instead, so an empty directory that another party creates there
+    /// between the two is replaced. A file and a directory that is not empty still fail such a rename, so nothing but that empty directory is
+    /// lost.</para>
+    /// <para>
+    /// On Windows the directory is opened with delete access and without sharing deletion, and is renamed through that handle, as a file is by <see
+    /// cref="IAbsoluteFilePath.TryMoveToExclusive"/>. A party whose attempt overlaps that of another gets <see
+    /// cref="DirectoryMoveStatus.SourceInUse"/>, and so does a caller while any other handle is open on the directory without sharing deletion, which
+    /// includes the handle that a process holds on its current directory. Handles that share deletion, such as those that list the directory, do not
+    /// block the move.</para>
+    /// <para>
+    /// Windows also does not move a directory while a file or a directory in it is open, at any depth and whatever that handle shares, which includes
+    /// a process whose current directory is in it. That is <see cref="DirectoryMoveStatus.SourceInUse"/> as well, and it is the one result that is
+    /// concluded and not observed. Windows reports it as access denied, and nothing says that a handle is open in a directory. What tells it from a
+    /// permission that is denied is that both rights that the move needs are found to be granted: the directory was opened with the right to delete
+    /// it, and the parent directory of the destination is then opened with the right to add a directory to it. If that fails, the access denied error
+    /// is thrown as an <see cref="UnauthorizedIOAccessException"/>. Anything else that denies a rename although both rights are granted, such as a
+    /// file system filter, is therefore reported as <see cref="DirectoryMoveStatus.SourceInUse"/> too. A caller that tries again once the handles are
+    /// closed moves the directory.</para>
+    /// <para>
+    /// A directory that was deleted stays on Windows, and cannot be opened, until the handles that are open on it are closed (which Windows itself
+    /// reports as access denied). That is <see cref="DirectoryMoveStatus.SourceDeletePending"/>: the directory cannot be moved any more, its
+    /// deletion completes by itself, and a caller that tries again after that gets <see cref="DirectoryMoveStatus.SourceNotFound"/>. A destination
+    /// that was deleted and stays still has its name, so it is <see cref="DirectoryMoveStatus.DestinationExists"/>. Neither <see
+    /// cref="DirectoryMoveStatus.SourceInUse"/> nor <see cref="DirectoryMoveStatus.SourceDeletePending"/> occurs on Unix, where open handles never
+    /// keep a directory from being moved and a deleted directory loses its name at once.</para>
+    /// <para>
+    /// On Unix a rename that fails does not say whether the directory, its parent directory or the parent directory of the destination was not found,
+    /// so that is looked up after it failed, in the way and with the limits that the remarks of <see
+    /// cref="IAbsoluteFilePath.TryMoveToExclusive"/> describe: a result is always something that was found, the rename is tried again if everything
+    /// is found after all, and a call that other parties keep from finding anything, by creating and removing the directory or one of the parent
+    /// directories for as long as it tries, throws an <see cref="IOException"/> after 64 attempts. On Apple platforms the listing of the parent
+    /// directory is read if the directory is found after the second attempt as well, which is the one case in which a result is not free of
+    /// allocations.</para>
+    /// <para>
+    /// A symbolic link to a directory is moved itself, not the directory that it points to. A directory cannot be moved into itself or into a
+    /// directory in it, and a root directory cannot be moved: both throw an <see cref="IOException"/>. The entry of the directory moves from one
+    /// parent directory to another, so a caller that needs the move to be durable flushes both of them afterwards (see <see
+    /// cref="FlushToDisk"/>).</para>
+    /// </remarks>
+    /// <exception cref="ArgumentException"><paramref name="destinationDir"/> is not a path in the format of the current platform.</exception>
+    /// <exception cref="UnauthorizedIOAccessException">Access to the directory or to the parent directory of <paramref name="destinationDir"/> is
+    /// denied.</exception>
+    /// <exception cref="IOException"><paramref name="destinationDir"/> is on another volume or is in the directory itself, the directory is a root
+    /// directory, the path of the directory points to a file, other parties kept creating and removing the directory or one of the parent directories
+    /// for as long as the move was tried (Unix), or the move failed in another way.</exception>
+    DirectoryMoveResult TryMoveToExclusive(IAbsoluteDirectoryPath destinationDir);
+
+    /// <summary>
     /// Flushes the directory's entries to disk, so that files and directories created in, renamed into or removed from it survive a power loss or an
     /// operating system crash.
     /// </summary>

@@ -1,3 +1,5 @@
+using Microsoft.Win32.SafeHandles;
+
 namespace Singulink.IO.FileSystem.Tests;
 
 /// <summary>
@@ -454,6 +456,63 @@ public class FlushToDiskTests
             else
                 (flushException?.GetType()).ShouldBe(deleteException?.GetType(), dir.PathDisplay);
         }
+    }
+
+    // ---- Handles ----
+
+    [TestMethod]
+    public void Handle_AfterWrite_FlushesAndKeepsContent()
+    {
+        var file = CreateEmptyTestDirectory(TestDirName).CombineFile("test.file");
+
+        using (var handle = file.OpenHandle(FileMode.CreateNew, FileAccess.ReadWrite))
+        {
+            RandomAccess.Write(handle, Content, fileOffset: 0);
+
+            FilePath.FlushToDisk(handle);
+            FilePath.FlushToDisk(handle);
+        }
+
+        ReadFile(file).ShouldBe(Content);
+    }
+
+    [TestMethod]
+    public void Handle_WithoutWriteAccess_ThrowsUnauthorizedIOAccessOnWindows()
+    {
+        var file = CreateFile(CreateEmptyTestDirectory(TestDirName), "test.file");
+
+        using var handle = file.OpenHandle(FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+
+        // Windows only flushes a file through a handle with write access. fsync takes any descriptor.
+        if (OperatingSystem.IsWindows())
+            Should.Throw<UnauthorizedIOAccessException>(() => FilePath.FlushToDisk(handle));
+        else
+            FilePath.FlushToDisk(handle);
+    }
+
+    [TestMethod]
+    public void Handle_Closed_ThrowsObjectDisposed()
+    {
+        var file = CreateEmptyTestDirectory(TestDirName).CombineFile("test.file");
+
+        var handle = file.OpenHandle(FileMode.CreateNew);
+        handle.Dispose();
+
+        Should.Throw<ObjectDisposedException>(() => FilePath.FlushToDisk(handle));
+    }
+
+    [TestMethod]
+    public void Handle_Invalid_ThrowsArgument()
+    {
+        using var handle = new SafeFileHandle(-1, ownsHandle: false);
+
+        Should.Throw<ArgumentException>(() => FilePath.FlushToDisk(handle)).ParamName.ShouldBe("handle");
+    }
+
+    [TestMethod]
+    public void Handle_Null_ThrowsArgumentNull()
+    {
+        Should.Throw<ArgumentNullException>(() => FilePath.FlushToDisk(null!));
     }
 
     // ---- Path format ----

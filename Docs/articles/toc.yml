@@ -1,5 +1,11 @@
 - name: Guides
   href: guides/toc.yml
 
+- name: Reference
+  href: reference/toc.yml
+
 - name: System.IO
   href: system.io/toc.yml
+
+- name: Upgrading
+  href: upgrading/toc.yml

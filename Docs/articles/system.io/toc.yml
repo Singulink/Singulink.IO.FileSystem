@@ -1,2 +1,5 @@
 - name: Problems with System.IO
   href: problems-with-system-io.md
+
+- name: Moving From System.IO
+  href: interop-and-migration.md

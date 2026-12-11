@@ -146,6 +146,7 @@ public class IsValidForTests
     [DataRow(@"C:\data \", PathOptions.PathFormatDependent, "Entry name ends with a space.")]
     [DataRow(@"C:\con\", PathOptions.NoReservedDeviceNames, "Invalid reserved device name in entry name 'con'.")]
     [DataRow(@"C:\con\", PathOptions.NoNavigation, null)]
+    [DataRow("C:\\LPT\u00B2.log\\", PathOptions.NoReservedDeviceNames, "Invalid reserved device name in entry name 'LPT\u00B2'.")]
     public void WindowsAbsoluteDirectory(string path, PathOptions options, string? error)
     {
         var dir = DirectoryPath.ParseAbsolute(path, Windows, PathOptions.None);
@@ -330,8 +331,14 @@ public class IsValidForTests
         foreach (var path in derived)
         {
             path.IsValidFor(Friendly).ShouldBeTrue(path.ToString());
-            IsComputed(path).ShouldBeFalse(path.ToString());
+
+            // The parent of a single relative name is the format's shared current directory, which inherits nothing from the paths it is the parent of and
+            // may have been computed for other paths, so only its answer is checked.
+            if (!IsShared(path))
+                IsComputed(path).ShouldBeFalse(path.ToString());
         }
+
+        IsShared(derived[^1]).ShouldBeTrue();
 
         var relativeFile = (IRelativeFilePath)derived[^2];
         relativeFile.IsValidFor(Friendly | PathOptions.NoNavigation).ShouldBeTrue();
@@ -367,7 +374,9 @@ public class IsValidForTests
                 int known = impl.KnownValidity;
                 int computed = path.PathFormat.GetValidity(path.PathDisplay, impl.RootLength, path is IAbsolutePath, path is IFilePath);
 
-                (known & ~computed).ShouldBe(0, path.ToString());
+                // Every validity bit known must be true. The computed flag is not a validity bit: it only says whether the others were worked out, which
+                // depends on what was asked of the path before, and a shared path such as the current directory may have been asked by other paths.
+                (known & ~PathValidity.Computed & ~computed).ShouldBe(0, path.ToString());
 
                 foreach (var options in AllOptions)
                     CheckMatchesParsingAgain(Copy(path, known), options);
@@ -568,6 +577,12 @@ public class IsValidForTests
     private static IPath.Impl Impl(IPath path) => (IPath.Impl)path;
 
     private static bool IsComputed(IPath path) => (Impl(path).KnownValidity & PathValidity.Computed) is not 0;
+
+    /// <summary>
+    /// Gets a value indicating whether the path is an instance that the path format shares between paths, so that its known validity depends on other paths.
+    /// </summary>
+    private static bool IsShared(IPath path) =>
+        ReferenceEquals(path, path.PathFormat.RelativeCurrentDirectory) || ReferenceEquals(path, path.PathFormat.RelativeParentDirectory);
 
     private static PathOptions GetOptions(int combination)
     {

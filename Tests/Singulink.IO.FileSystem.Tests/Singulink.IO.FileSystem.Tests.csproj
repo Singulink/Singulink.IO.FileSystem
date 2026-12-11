@@ -1,6 +1,6 @@
-﻿<Project Sdk="MSTest.Sdk/4.5.1">
+﻿<Project Sdk="MSTest.Sdk/4.5.3">
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net9.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
 
     <!-- Signed with the library's key so the library's internals are visible to the tests. -->
     <SignAssembly>true</SignAssembly>

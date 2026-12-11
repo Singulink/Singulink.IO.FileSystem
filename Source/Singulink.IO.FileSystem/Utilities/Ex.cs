@@ -22,6 +22,11 @@ internal static class Ex
         return new IOException($"The path '{dir.PathDisplay}' points to a file, not a directory.");
     }
 
+    public static IOException DirMovedIntoItself(IAbsoluteDirectoryPath dir, IAbsoluteDirectoryPath destination)
+    {
+        return new IOException($"The directory '{dir.PathDisplay}' cannot be moved to '{destination.PathDisplay}', which is in the directory itself.");
+    }
+
     public static UnauthorizedIOAccessException Convert(UnauthorizedAccessException ex)
     {
         return new UnauthorizedIOAccessException(ex.Message, ex);

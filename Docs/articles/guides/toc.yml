@@ -1,47 +1,61 @@
-- name: Getting Started
-  href: getting-started.md
+- name: First Steps
+  items:
+  - name: Getting Started
+    href: getting-started.md
 
-- name: Path Types
-  href: path-types.md
+  - name: How Paths Work
+    href: path-types.md
 
-- name: Parsing Paths
-  href: parsing-paths.md
+  - name: Handling Errors
+    href: exception-handling.md
 
-- name: PathOptions
-  href: path-options.md
+- name: Working With Paths
+  items:
+  - name: Parsing Paths
+    href: parsing-paths.md
 
-- name: Path Formats
-  href: path-formats.md
+  - name: Accepting Paths From Users
+    href: accepting-user-paths.md
 
-- name: Type Converters, JSON and Configuration Binding
-  href: type-converters.md
+  - name: Choosing Path Options
+    href: path-options.md
 
-- name: Combining and Navigating Paths
-  href: combining-and-navigating.md
+  - name: Combining and Navigating Paths
+    href: combining-and-navigating.md
 
-- name: File Names and Extensions
-  href: file-names-and-extensions.md
+  - name: File Names and Extensions
+    href: file-names-and-extensions.md
 
-- name: Special Locations
-  href: special-locations.md
+  - name: Windows, Unix and Portable Paths
+    href: path-formats.md
 
-- name: Working with Files
-  href: file-operations.md
+  - name: Special Locations
+    href: special-locations.md
 
-- name: Working with Directories
-  href: directory-operations.md
+  - name: Paths in Configuration and JSON
+    href: type-converters.md
 
-- name: Searching and Enumeration
-  href: searching-and-enumeration.md
+- name: Working With the File System
+  items:
+  - name: Working with Files
+    href: file-operations.md
 
-- name: Drive and Disk Information
-  href: drive-and-disk-info.md
+  - name: Working with Directories
+    href: directory-operations.md
 
-- name: Cached Entry Info
-  href: cached-entry-info.md
+  - name: Searching and Enumeration
+    href: searching-and-enumeration.md
 
-- name: Exception Handling
-  href: exception-handling.md
+  - name: Reading Metadata in One Call
+    href: cached-entry-info.md
 
-- name: Interop and Migration
-  href: interop-and-migration.md
+  - name: Drive and Disk Information
+    href: drive-and-disk-info.md
+
+- name: Sharing Files Safely
+  items:
+  - name: Claiming Files and Directories
+    href: exclusive-moves.md
+
+  - name: Making Writes Survive a Crash
+    href: durable-writes.md

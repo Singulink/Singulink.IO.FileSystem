@@ -12,6 +12,14 @@ public partial interface IRelativePath
     {
         public override abstract IRelativeDirectoryPath? ParentDirectory { get; }
 
+        /// <summary>
+        /// Gets or sets the parent directory once it is known: computed by <see cref="ParentDirectory"/>, or set when this path is made from its parent.
+        /// It is <see langword="null"/> until then, and always for a rooted path's root. It must only ever be set to the directory that <see
+        /// cref="ParentDirectory"/> would compute. Not part of the path's value. Deliberately not volatile or locked: a reference is read and written
+        /// atomically and the parent is fully constructed before it is stored, so a race only computes an equal parent again.
+        /// </summary>
+        internal IRelativeDirectoryPath? KnownParentDirectory { get; set; }
+
         public abstract IRelativePath ToPathFormat(PathFormat format, PathOptions options = PathOptions.NoUnfriendlyNames);
 
         /// <summary>

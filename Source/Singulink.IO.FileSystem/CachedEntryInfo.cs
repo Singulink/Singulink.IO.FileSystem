@@ -59,9 +59,12 @@ public abstract class CachedEntryInfo
             return new CachedFileInfo(fileInfo, filePath);
 
         // The path resolves to a directory on the file system: rebuild as an IAbsoluteDirectoryPath by appending the separator.
-        var impl = (IPath.Impl)filePath;
+        // The directory path names the same entry, so it has the same parent directory.
+        var impl = (IAbsolutePath.Impl)filePath;
         var dirPath = new IAbsoluteDirectoryPath.Impl(
-            impl.PathDisplay + impl.PathFormat.SeparatorAsString, impl.RootLength, impl.PathFormat, impl.InheritedValidity);
+            impl.PathDisplay + impl.PathFormat.SeparatorAsString, impl.RootLength, impl.PathFormat, impl.InheritedValidity) {
+            KnownParentDirectory = impl.KnownParentDirectory,
+        };
         return new CachedDirectoryInfo(fileInfo, dirPath);
     }
 

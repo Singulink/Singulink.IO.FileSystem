@@ -8,6 +8,9 @@ public class MoveToExclusiveTests
     // The HResult of the IOException that Windows reports a sharing violation with.
     private const int SharingViolation = unchecked((int)0x80070020);
 
+    // The HResult of the exception that Windows reports access denied with.
+    private const int AccessDenied = unchecked((int)0x80070005);
+
     private static readonly byte[] Content = [1, 2, 3, 4, 5];
     private static readonly byte[] OtherContent = [6, 7, 8];
 
@@ -358,6 +361,72 @@ public class MoveToExclusiveTests
         ReadFile(destination).ShouldBe(Content);
     }
 
+    // ---- Files that are being deleted ----
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void SourceDeletePending_ThrowsLikeSharingViolationOnWindows(bool overwrite)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var dir = CreateEmptyTestDirectory(TestDirName);
+        var source = CreateFile(dir, "source.file");
+        var destination = dir.CombineFile("destination.file");
+
+        using (DeleteAndKeepPending(source))
+        {
+            // The file was deleted and stays until the handle is closed. Windows reports that as access denied, which is not what is wrong.
+            source.Exists.ShouldBeTrue();
+
+            var exception = Should.Throw<IOException>(() => source.MoveToExclusive(destination, overwrite)).ShouldBeOfType<FileDeletePendingException>();
+            exception.HResult.ShouldBe(SharingViolation);
+            exception.Message.ShouldBe($"The file '{source.PathDisplay}' is being deleted: it stays until the handles that are open on it are closed.");
+
+            // What is wrong with the file comes before what is wrong with the destination.
+            Should.Throw<IOException>(() => source.MoveToExclusive(dir.CombineDirectory("missing_dir").CombineFile("destination.file"), overwrite))
+                .ShouldBeOfType<FileDeletePendingException>().HResult.ShouldBe(SharingViolation);
+
+            destination.Exists.ShouldBeFalse();
+        }
+
+        // A caller that tries again finds that the file is gone.
+        Should.Throw<FileNotFoundException>(() => source.MoveToExclusive(destination, overwrite));
+
+        source.Exists.ShouldBeFalse();
+        destination.Exists.ShouldBeFalse();
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void SourceDeleteDenied_ThrowsUnauthorizedOnWindows(bool overwrite)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var dir = CreateEmptyTestDirectory(TestDirName);
+        var deniedDir = dir.CombineDirectory("denied_dir");
+        deniedDir.Create();
+
+        var source = CreateFile(deniedDir, "source.file");
+        var destination = dir.CombineFile("destination.file");
+
+        // Access really is denied here, so that is what is reported, as it was before files that are being deleted were told apart.
+        using (DenyDelete(source))
+        {
+            Should.Throw<UnauthorizedIOAccessException>(() => source.MoveToExclusive(destination, overwrite))
+                .HResult.ShouldBe(AccessDenied);
+
+            ReadFile(source).ShouldBe(Content);
+            destination.Exists.ShouldBeFalse();
+        }
+
+        source.MoveToExclusive(destination, overwrite);
+        ReadFile(destination).ShouldBe(Content);
+    }
+
     // ---- Concurrent moves ----
 
     [TestMethod]
@@ -397,9 +466,12 @@ public class MoveToExclusiveTests
                 if (wins > 1)
                     failure ??= $"{wins} parties moved the file.";
 
-                // The file is under the winner's name and nowhere else, or still under its own name if no party won.
-                if (source.Exists != (wins is 0))
-                    failure ??= $"{wins} parties moved the file and the source {(source.Exists ? "still exists" : "is gone")}.";
+                // The file is under the winner's name and nowhere else, or still under its own name if no party won. The old name is looked for in the
+                // listing of the directory on Apple platforms, where a look-up can go on finding it (see ExistsAfterConcurrentMove).
+                bool sourceExists = ExistsAfterConcurrentMove(source);
+
+                if (sourceExists != (wins is 0))
+                    failure ??= $"{wins} parties moved the file and the source {(sourceExists ? "still exists" : "is gone")}.";
 
                 for (int i = 0; i < parties; i++)
                 {
@@ -433,9 +505,9 @@ public class MoveToExclusiveTests
 
         var dir = CreateEmptyTestDirectory(TestDirName);
 
-        // An existing destination is refused as part of the rename on Windows, and on Linux on the file systems that support it. Elsewhere it is checked
-        // before the rename, which two parties can both get past.
-        if (!OperatingSystem.IsWindows() && !(OperatingSystem.IsLinux() && dir.FileSystem is not ("9p" or "v9fs" or "nfs" or "nfs4" or "fuse" or "fuseblk")))
+        // An existing destination is refused as part of the rename on Windows, and on Linux and macOS on the file systems that support it. Elsewhere it
+        // is checked before the rename, which two parties can both get past.
+        if (!RenameRefusesExistingDestination(dir))
             return;
 
         var sources = Enumerable.Range(0, parties).Select(i => dir.CombineFile($"source{i}.file")).ToArray();
@@ -463,8 +535,11 @@ public class MoveToExclusiveTests
                     if (results[i] is not null and not IOException)
                         failure ??= $"A party that lost got {results[i]}";
 
-                    if (sources[i].Exists == results[i] is null)
-                        failure ??= $"The source of a party that {(results[i] is null ? "won" : "lost")} {(sources[i].Exists ? "still exists" : "is gone")}.";
+                    // The old name is looked for in the listing of the directory on Apple platforms (see ExistsAfterConcurrentMove).
+                    bool sourceExists = ExistsAfterConcurrentMove(sources[i]);
+
+                    if (sourceExists == results[i] is null)
+                        failure ??= $"The source of a party that {(results[i] is null ? "won" : "lost")} {(sourceExists ? "still exists" : "is gone")}.";
 
                     sources[i].Delete();
                 }
@@ -576,6 +651,105 @@ public class MoveToExclusiveTests
         }
 
         return null;
+    }
+
+    // ---- Changes during the move ----
+
+    [TestMethod]
+    public void DestinationDirectoryComesAndGoes_MovesOrThrowsDirectoryNotFound()
+    {
+        const int Iterations = 2000;
+
+        var dir = CreateEmptyTestDirectory(TestDirName);
+        var source = dir.CombineFile("source.file");
+        var destinationDir = dir.CombineDirectory("destination_dir");
+        var destination = destinationDir.CombineFile("destination.file");
+
+        using var stop = new CancellationTokenSource();
+        Exception? otherFailure = null;
+
+        // Creates and removes the directory that the file is moved into for as long as the moves go on. Removing it fails while the file is in it. It
+        // is left there and left missing for a moment each time, so that the moves meet both and now and then the change from one to the other.
+        var other = new Thread(() => {
+            try
+            {
+                while (!stop.IsCancellationRequested)
+                {
+                    Directory.CreateDirectory(destinationDir.PathExport);
+                    Thread.SpinWait(Random.Shared.Next(2000));
+
+                    try
+                    {
+                        Directory.Delete(destinationDir.PathExport);
+                    }
+                    catch (IOException) { }
+
+                    Thread.SpinWait(Random.Shared.Next(2000));
+                }
+            }
+            catch (Exception ex)
+            {
+                otherFailure = ex;
+            }
+        });
+
+        other.Start();
+
+        string? failure = null;
+
+        try
+        {
+            for (int i = 0; i < Iterations && failure is null; i++)
+            {
+                source.OpenStream(FileMode.CreateNew, FileAccess.Write).Dispose();
+                bool overwrite = i % 2 is 0;
+                bool moved = false;
+
+                try
+                {
+                    source.MoveToExclusive(destination, overwrite);
+                    moved = true;
+                }
+                catch (DirectoryNotFoundException)
+                {
+                    // Nothing else is thrown for this on Unix: a directory that was missing for the rename and is there again when it is looked up
+                    // is not taken for the file having gone, because the file is looked up as well and the rename is tried again.
+                }
+                catch (IOException ex) when (OperatingSystem.IsWindows() && overwrite && ex.HResult is SharingViolation &&
+                    ex.Message == $"The file '{destination.PathDisplay}' is being deleted: it stays until the handles that are open on it are closed.")
+                {
+                    // The file that the last move put there was deleted and stays for a moment, which is told apart and thrown as the file being in use.
+                }
+                catch (UnauthorizedIOAccessException) when (OperatingSystem.IsWindows())
+                {
+                    // A directory that is being removed at that moment is still there and can no longer be opened, which Windows reports this way.
+                }
+
+                // Any other exception fails the test. The other thread can no longer remove the directory once the file is in it, and never touches
+                // the files.
+                if (moved)
+                {
+                    if (source.Exists || !destination.Exists)
+                        failure = "The file was moved and is not at the destination.";
+
+                    destination.Delete();
+                }
+                else if (!source.Exists || destination.Exists)
+                {
+                    failure = "The file was not moved and is not at the source.";
+                }
+
+                source.Delete();
+            }
+        }
+        finally
+        {
+            stop.Cancel();
+            other.Join();
+        }
+
+        failure.ShouldBeNull();
+        otherFailure.ShouldBeNull();
     }
 
     // ---- Path format ----

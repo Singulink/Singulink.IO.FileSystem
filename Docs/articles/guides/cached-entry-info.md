@@ -1,6 +1,6 @@
 <div class="article">
 
-# Cached Entry Info
+# Reading Metadata in One Call
 
 <xref:Singulink.IO.CachedEntryInfo> is the library's replacement for <xref:System.IO.FileInfo> and <xref:System.IO.DirectoryInfo>. It captures a consistent snapshot of an entry's metadata in a single file system call, and its design fixes a handful of long-standing pitfalls in the `System.IO` equivalents.
 
@@ -15,7 +15,7 @@ Two concrete types derive from <xref:Singulink.IO.CachedEntryInfo>:
 
 #### Existence-Guaranteed at Construction
 
-You cannot obtain a <xref:Singulink.IO.CachedEntryInfo> for a path that doesn't exist (or is the wrong type). Construction validates both up front and throws otherwise. There's no chance of holding an info object whose properties surprise-throw on first access.
+You cannot obtain a <xref:Singulink.IO.CachedEntryInfo> for a path that doesn't exist (or is the wrong type). Construction checks both up front and throws if either check fails. So you never hold an info object whose properties throw unexpectedly on first access.
 
 #### Read-Only Properties
 
@@ -61,9 +61,16 @@ switch (info)
 }
 ```
 
-The factory inspects the trailing segment of the string: a trailing separator, `.` or `..` makes it directory-shaped and the result is a <xref:Singulink.IO.CachedDirectoryInfo>; otherwise the path is probed and the correct concrete type is returned based on what actually exists on disk. If the entry is missing, <xref:System.IO.FileNotFoundException> (or <xref:System.IO.DirectoryNotFoundException> if its parent doesn't exist) is thrown. A directory-shaped path that resolves to a file is a hard error and throws <xref:System.IO.IOException>.
+The factory inspects the trailing segment of the string:
 
-When you know the expected kind, prefer the typed shadows <xref:Singulink.IO.CachedFileInfo.Create*?displayProperty=nameWithType> and <xref:Singulink.IO.CachedDirectoryInfo.Create*?displayProperty=nameWithType>. They have the same dispatch logic but throw <xref:System.IO.IOException> if the path resolves to the other kind:
+| The string | What exists there | Result |
+|---|---|---|
+| Ends with a separator, `.` or `..` (directory-shaped) | A directory | <xref:Singulink.IO.CachedDirectoryInfo> |
+| Directory-shaped | A file | Throws <xref:System.IO.IOException>: a hard error |
+| Anything else | A file or a directory | The matching type, from what actually exists on disk |
+| Any | Nothing | Throws <xref:System.IO.FileNotFoundException>, or <xref:System.IO.DirectoryNotFoundException> if its parent doesn't exist |
+
+When you know the expected kind, prefer the typed factories <xref:Singulink.IO.CachedFileInfo.Create*?displayProperty=nameWithType> and <xref:Singulink.IO.CachedDirectoryInfo.Create*?displayProperty=nameWithType>. They have the same dispatch logic but throw <xref:System.IO.IOException> if the path resolves to the other kind:
 
 ```csharp
 CachedFileInfo file = CachedFileInfo.Create(pathString);          // throws if path is a directory
@@ -81,19 +88,11 @@ CachedEntryInfo info = appBase.GetInfo("config/users.json");
 CachedDirectoryInfo logsDir = (CachedDirectoryInfo)appBase.GetInfo("logs/");
 ```
 
-Like <xref:Singulink.IO.CachedEntryInfo.Create*?displayProperty=nameWithType>, this overload uses the trailing segment to disambiguate file vs directory shape. Pass a <xref:Singulink.IO.PathFormat> to control how the relative segment is parsed (see [Combining and Navigating Paths](combining-and-navigating.md)).
+Like <xref:Singulink.IO.CachedEntryInfo.Create*?displayProperty=nameWithType>, this overload uses the trailing segment to tell a file shape from a directory shape. Pass a <xref:Singulink.IO.PathFormat> to control how the relative segment is parsed (see [Combining and Navigating Paths](combining-and-navigating.md)).
 
 #### From a System.IO Info Object
 
-Use the <xref:Singulink.IO.SystemExtensions.ToCachedInfo*?displayProperty=nameWithType> extension methods to bridge from <xref:System.IO.FileInfo> / <xref:System.IO.DirectoryInfo> / <xref:System.IO.FileSystemInfo>:
-
-```csharp
-FileInfo fi = new(@"C:\some\file.txt");
-CachedFileInfo file = fi.ToCachedInfo();
-
-FileSystemInfo fsi = picker.SelectedItem;          // could be either
-CachedEntryInfo info = fsi.ToCachedInfo();         // returns the right concrete type
-```
+The <xref:Singulink.IO.SystemExtensions.ToCachedInfo*?displayProperty=nameWithType> extension methods turn a <xref:System.IO.FileInfo>, <xref:System.IO.DirectoryInfo> or <xref:System.IO.FileSystemInfo> into cached info of the matching type. See [Moving From System.IO](../system.io/interop-and-migration.md#fileinfo--directoryinfo--paths).
 
 #### From Enumeration
 
@@ -120,7 +119,7 @@ foreach (CachedFileInfo info in dir.GetChildFilesInfo("*.log"))
 - <xref:Singulink.IO.CachedFileInfo.IsReadOnly>.
 - <xref:Singulink.IO.CachedFileInfo.Length>.
 
-<xref:Singulink.IO.CachedDirectoryInfo> adds only the narrowed <xref:Singulink.IO.CachedDirectoryInfo.Path> to <xref:Singulink.IO.IAbsoluteDirectoryPath>.
+<xref:Singulink.IO.CachedDirectoryInfo> adds only <xref:Singulink.IO.CachedDirectoryInfo.Path>, narrowed to <xref:Singulink.IO.IAbsoluteDirectoryPath>.
 
 ## Refresh
 
@@ -138,15 +137,15 @@ Use cached info when you need **multiple** pieces of metadata for the same entry
 
 ```csharp
 // Multiple property accesses on a path each touch the file system:
-file.Length;            // stat
-file.LastWriteTimeUtc;  // stat
-file.Attributes;        // stat
+long length = file.Length;                     // stat
+DateTime lastWrite = file.LastWriteTimeUtc;    // stat
+FileAttributes attributes = file.Attributes;   // stat
 
 // One stat, multiple reads:
 CachedFileInfo info = file.GetInfo();
-info.Length;
-info.LastWriteTimeUtc;
-info.Attributes;
+length = info.Length;
+lastWrite = info.LastWriteTimeUtc;
+attributes = info.Attributes;
 ```
 
 Use cached info during enumeration (`Get*Info` methods) whenever you'll read metadata from the results. The file system call that produced the entry already had the metadata, and the `*Info` variants surface it without a second round-trip.

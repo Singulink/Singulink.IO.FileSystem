@@ -8,7 +8,10 @@ internal static partial class Interop
     internal static partial class Windows
     {
         /// <summary>
-        /// Renames a file through a handle that keeps every other rename and deletion of it out for as long as it is open.
+        /// Renames a file through a handle that keeps every other rename and deletion of it out for as long as it is open. Returns a status instead of
+        /// throwing where something was not found, the destination exists, the source is in use or the deletion of the source or of a destination that
+        /// was to be overwritten is pending, and allocates nothing for those statuses. This is the one implementation of the move: the throwing form
+        /// throws the exception that stands for the status (see <see cref="FileMoveResult.ThrowIfFailed"/>).
         /// </summary>
         /// <remarks>
         /// <para>
@@ -20,37 +23,145 @@ internal static partial class Interop
         /// A reparse point is opened as itself, so a link is renamed and not its target. A directory cannot be opened this way (that needs
         /// <c>FILE_FLAG_BACKUP_SEMANTICS</c>), so it fails with access denied.</para>
         /// </remarks>
-        public static unsafe void MoveFileExclusive(IAbsoluteFilePath.Impl source, IAbsoluteFilePath destination, bool overwrite)
+        public static FileMoveStatus TryMoveFileExclusive(IAbsoluteFilePath.Impl source, IAbsoluteFilePath destination, bool overwrite)
+        {
+            int error = MoveExclusive(source, destination, overwrite, isDirectory: false, out bool sourceOpened);
+
+            if (error is 0)
+                return FileMoveStatus.Moved;
+
+            if (!sourceOpened)
+            {
+                // A file that is not found here is the source file, and a path that is not found is its parent directory. A sharing violation means that
+                // a handle is open on the source without sharing deletion, which the handle of another exclusive move is for as long as that move takes.
+                // A pending delete means that the source was deleted and stays until the handles that are open on it are closed.
+                switch (error)
+                {
+                    case WindowsNative.Errors.FILE_NOT_FOUND:
+                        return FileMoveStatus.SourceNotFound;
+                    case WindowsNative.Errors.PATH_NOT_FOUND:
+                        return FileMoveStatus.SourceDirectoryNotFound;
+                    case WindowsNative.Errors.SHARING_VIOLATION:
+                        return FileMoveStatus.SourceInUse;
+                    case WindowsNative.Errors.DELETE_PENDING:
+                        return FileMoveStatus.SourceDeletePending;
+                }
+            }
+            else
+            {
+                // The source is open, so anything that is not found here is the directory that the file was to be moved to. Access is denied where the
+                // destination cannot be replaced, which is told apart for a file whose deletion is pending and for nothing else: a destination that is
+                // open, read-only or a directory, and one that the caller may not delete, all open without an error when they are looked at again.
+                switch (error)
+                {
+                    case WindowsNative.Errors.FILE_NOT_FOUND or WindowsNative.Errors.PATH_NOT_FOUND:
+                        return FileMoveStatus.DestinationDirectoryNotFound;
+                    case WindowsNative.Errors.ALREADY_EXISTS or WindowsNative.Errors.FILE_EXISTS when !overwrite:
+                        return FileMoveStatus.DestinationExists;
+                    case WindowsNative.Errors.ACCESS_DENIED when overwrite && IsFileWithPendingDelete(destination):
+                        return FileMoveStatus.DestinationDeletePending;
+                }
+            }
+
+            // Not a result: the error is about the source if that could not be opened, and otherwise about where it was to be renamed to.
+            throw GetException(error, sourceOpened ? destination : source);
+        }
+
+        /// <summary>
+        /// Does the rename of a file, or of a directory if <paramref name="isDirectory"/> is set, and returns zero or the error that failed it: the
+        /// error of opening the source if <paramref name="sourceOpened"/> is <see langword="false"/>, otherwise the error of renaming it through the
+        /// handle.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// A directory is opened with <c>FILE_FLAG_BACKUP_SEMANTICS</c>, which opens a file as readily, and a path that ends with a separator opens a
+        /// file too. So what was opened is asked whether it is a directory, and a file is not renamed: that is returned as <see
+        /// cref="WindowsNative.Errors.DIRECTORY"/> with <paramref name="sourceOpened"/> not set. The new path of a directory is passed without its
+        /// trailing separator, unless it is a root. A directory is renamed with <c>NtSetInformationFile</c>, which <c>SetFileInformationByHandle</c>
+        /// calls for a file, so that the status of the rename is known: a pending delete of the directory that the source is moved into is returned
+        /// as <see cref="WindowsNative.Errors.DELETE_PENDING"/> with <paramref name="sourceOpened"/> set, and not as access denied.</para>
+        /// <para>
+        /// Windows reports a source with a pending delete (one that was deleted and stays until the handles that are open on it are closed) as access
+        /// denied. That is told apart here and returned as <see cref="WindowsNative.Errors.DELETE_PENDING"/>, which no Win32 function reports by itself.
+        /// The status that says so cannot be had from the open that failed: <c>RtlGetLastNtStatus</c> gives what was last recorded for the thread, which
+        /// is that open's status only as long as every way that it fails records one and nothing that the runtime does on the thread comes in between.
+        /// So the source is opened once more in a way that returns its status (see <see cref="GetOpenStatus(string)"/>), and only a pending delete that this
+        /// second look finds is reported as one.</para>
+        /// <para>
+        /// The second look comes a moment later, and a pending delete seldom lasts that long: usually the file is gone by then. Then the source is
+        /// opened again, which says what is not found (or opens a file that was created since). Anything else that the second look finds leaves the
+        /// access denied error as it is.</para>
+        /// </remarks>
+        private static unsafe int MoveExclusive(IAbsolutePath.Impl source, IAbsolutePath destination, bool overwrite, bool isDirectory, out bool sourceOpened)
         {
             const int StackBufferSize = 1024;
+            const int MaxOpenAttempts = 3;
 
             const FileShare Share = FileShare.Read | FileShare.Write;
-            const uint Flags = WindowsNative.FILE_FLAG_OPEN_REPARSE_POINT;
+            uint flags = isDirectory
+                ? WindowsNative.FILE_FLAG_OPEN_REPARSE_POINT | WindowsNative.FILE_FLAG_BACKUP_SEMANTICS
+                : WindowsNative.FILE_FLAG_OPEN_REPARSE_POINT;
 
             nint handle;
             int openError = 0;
 
-            using (MediaInsertionPromptGuard.Enter())
+            for (int attempt = 1; ; attempt++)
             {
-                handle = WindowsNative.CreateFile(source.PathExport, WindowsNative.DELETE, Share, 0, WindowsNative.OPEN_EXISTING, Flags, 0);
+                using (MediaInsertionPromptGuard.Enter())
+                {
+                    handle = WindowsNative.CreateFile(source.PathExport, WindowsNative.DELETE, Share, 0, WindowsNative.OPEN_EXISTING, flags, 0);
 
-                // Read before the guard is disposed, which sets the last error again.
-                if (handle is WindowsNative.INVALID_HANDLE_VALUE)
-                    openError = Marshal.GetLastWin32Error();
+                    // Read before the guard is disposed, which sets the last error again.
+                    if (handle is WindowsNative.INVALID_HANDLE_VALUE)
+                        openError = Marshal.GetLastWin32Error();
+                }
+
+                if (handle is not WindowsNative.INVALID_HANDLE_VALUE || openError is not WindowsNative.Errors.ACCESS_DENIED)
+                    break;
+
+                int status = GetOpenStatus(source.PathExport);
+
+                if (status is WindowsNative.STATUS_DELETE_PENDING)
+                {
+                    openError = WindowsNative.Errors.DELETE_PENDING;
+                    break;
+                }
+
+                // Only a file that has gone since is worth opening again, and not forever if files keep being deleted under this name.
+                if (status is not (WindowsNative.STATUS_OBJECT_NAME_NOT_FOUND or WindowsNative.STATUS_OBJECT_PATH_NOT_FOUND) || attempt >= MaxOpenAttempts)
+                    break;
             }
 
-            if (handle is WindowsNative.INVALID_HANDLE_VALUE)
+            sourceOpened = handle is not WindowsNative.INVALID_HANDLE_VALUE;
+
+            if (!sourceOpened)
+                return openError;
+
+            if (isDirectory)
             {
-                // A file that is not found here is the source file, and a path that is not found is its parent directory.
-                throw openError switch {
-                    WindowsNative.Errors.FILE_NOT_FOUND => Ex.NotFound(source),
-                    WindowsNative.Errors.PATH_NOT_FOUND => Ex.NotFound(source.ParentDirectory),
-                    _ => GetException(openError, source),
-                };
+                WindowsNative.FILE_ATTRIBUTE_TAG_INFO tagInfo;
+                int typeError = 0;
+
+                if (!WindowsNative.GetFileInformationByHandleEx(handle, WindowsNative.FileAttributeTagInfo, &tagInfo, (uint)sizeof(WindowsNative.FILE_ATTRIBUTE_TAG_INFO)))
+                    typeError = Marshal.GetLastWin32Error();
+                else if (!((FileAttributes)tagInfo.FileAttributes).HasAllFlags(FileAttributes.Directory))
+                    typeError = WindowsNative.Errors.DIRECTORY;
+
+                if (typeError is not 0)
+                {
+                    WindowsNative.CloseHandle(handle);
+                    sourceOpened = false;
+
+                    return typeError;
+                }
             }
 
             // The new path follows the header, with a terminating null character. The export path is in the form that the rename accepts for any length.
-            string newPath = destination.PathExport;
+            ReadOnlySpan<char> newPath = destination.PathExport;
+
+            if (destination is IAbsoluteDirectoryPath { IsRoot: false })
+                newPath = newPath[..^1];
+
             int size = sizeof(WindowsNative.FILE_RENAME_INFO) + (newPath.Length * sizeof(char));
             byte[]? rented = null;
             int renameError = 0;
@@ -70,8 +181,25 @@ internal static partial class Interop
                     newPath.CopyTo(fileName);
                     fileName[newPath.Length] = '\0';
 
-                    if (!WindowsNative.SetFileInformationByHandle(handle, WindowsNative.FileRenameInfo, info, (uint)size))
+                    if (isDirectory)
+                    {
+                        // The system is asked directly, with the path under its own name for it (see GetOpenStatus), because the Win32 function
+                        // reports a pending delete of the directory that the source is moved into as access denied, like a directory with something
+                        // open in it. Every other status is the error that the Win32 function reports it as.
+                        fileName[1] = '?';
+
+                        WindowsNative.IO_STATUS_BLOCK ioStatus;
+                        int status = WindowsNative.NtSetInformationFile(handle, &ioStatus, info, (uint)size, WindowsNative.FileRenameInformation);
+
+                        if (status is WindowsNative.STATUS_DELETE_PENDING)
+                            renameError = WindowsNative.Errors.DELETE_PENDING;
+                        else if (status < 0)
+                            renameError = (int)WindowsNative.RtlNtStatusToDosError(status);
+                    }
+                    else if (!WindowsNative.SetFileInformationByHandle(handle, WindowsNative.FileRenameInfo, info, (uint)size))
+                    {
                         renameError = Marshal.GetLastWin32Error();
+                    }
                 }
             }
             finally
@@ -82,19 +210,31 @@ internal static partial class Interop
                     ArrayPool<byte>.Shared.Return(rented);
             }
 
-            if (renameError is not 0)
-            {
-                // The source is open, so anything that is not found here is the directory that the file was to be moved to.
-                throw renameError switch {
-                    WindowsNative.Errors.FILE_NOT_FOUND or WindowsNative.Errors.PATH_NOT_FOUND => Ex.NotFound(destination.ParentDirectory),
-                    _ => GetException(renameError, destination),
-                };
-            }
+            return renameError;
         }
 
-        private static IOException GetException(int error, IAbsoluteFilePath path)
+        /// <summary>
+        /// Gets the exception for a file or directory that was not moved because a handle is open on it that does not share deletion.
+        /// </summary>
+        public static IOException GetSourceInUseException(IAbsolutePath source) => GetException(WindowsNative.Errors.SHARING_VIOLATION, source);
+
+        /// <summary>
+        /// Gets the exception for a move that did not replace what is at the destination, which is the error of the rename that found it there.
+        /// </summary>
+        public static IOException GetDestinationExistsException(IAbsolutePath destination) => GetException(WindowsNative.Errors.ALREADY_EXISTS, destination);
+
+        private static IOException GetException(int error, IAbsolutePath path)
         {
-            string message = $"{Marshal.GetPInvokeErrorMessage(error)} Path: '{path.PathDisplay}'.";
+            // The system's message for the error. Elsewhere the number means something else, and only the two errors that stand for results get here.
+            string errorMessage = OperatingSystem.IsWindows()
+                ? Marshal.GetPInvokeErrorMessage(error)
+                : error switch {
+                    WindowsNative.Errors.SHARING_VIOLATION => "The process cannot access the file because it is being used by another process.",
+                    WindowsNative.Errors.ALREADY_EXISTS => "Cannot create a file when that file already exists.",
+                    _ => $"Windows error {error}.",
+                };
+
+            string message = $"{errorMessage} Path: '{path.PathDisplay}'.";
             int hresult = unchecked((int)0x80070000) | error;
 
             return error switch {

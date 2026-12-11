@@ -1,5 +1,20 @@
 # Singulink.IO.FileSystem Version History
 
+## Version 3.4
+
+- Now targets .NET 10 and no longer supports .NET 8 and 9, which are out of support; version 3.3 remains the last version for them
+- New `IAbsoluteFilePath.TryMoveToExclusive` method that makes the same move as `MoveToExclusive` and returns a result instead of throwing for expected failures; see [TryMoveToExclusive](https://www.singulink.com/Docs/Singulink.IO.FileSystem/articles/guides/file-operations.html#trymovetoexclusive)
+- New `IAbsoluteFilePath.TryDelete` method that deletes a file and returns a result instead of throwing for expected failures; see [TryDelete](https://www.singulink.com/Docs/Singulink.IO.FileSystem/articles/guides/file-operations.html#trydelete)
+- New `IAbsoluteFilePath.TryCreateNew` method that creates a new, empty file and returns a result instead of throwing if something exists at its path; see [TryCreateNew](https://www.singulink.com/Docs/Singulink.IO.FileSystem/articles/guides/file-operations.html#trycreatenew)
+- New `IAbsoluteDirectoryPath.TryMoveToExclusive` method that moves a directory so that at most one of several concurrent moves succeeds, and never replaces an existing destination; see [TryMoveToExclusive](https://www.singulink.com/Docs/Singulink.IO.FileSystem/articles/guides/directory-operations.html#trymovetoexclusive)
+- The results of these methods have a `Status` and a `ThrowIfFailed()` method that throws the exception for a failure that the caller does not handle; see [Throwing on Failure](https://www.singulink.com/Docs/Singulink.IO.FileSystem/articles/reference/operation-results.html#throwing-on-failure)
+- New `FileDeletePendingException`, an `IOException` thrown on Windows for a file that was deleted and is still held open, so that it can be told from a file that is in use
+- New `FilePath.FlushToDisk(SafeFileHandle)` method that flushes a file through an open handle and throws for every failure, unlike `RandomAccess.FlushToDisk`; see [Flushing to Disk](https://www.singulink.com/Docs/Singulink.IO.FileSystem/articles/guides/file-operations.html#flushing-to-disk)
+- New `PathFormat.IsValidEntryName` method that checks whether a string is a single valid file or directory name; see [Format-Aware Members](https://www.singulink.com/Docs/Singulink.IO.FileSystem/articles/guides/path-formats.html#format-aware-members)
+- Fixed: `IAbsoluteFilePath.FlushToDisk` returned normally on Unix for some `fsync` failures
+- Fixed: more misleading "access denied" errors on Windows are now normalized
+- Fixed: `PathOptions.NoReservedDeviceNames` now also refuses the reserved device names COM¹, COM², COM³, LPT¹, LPT² and LPT³
+
 ## Version 3.3
 
 - New `FlushToDisk(ignoreNotFound)` methods on `IAbsoluteFilePath` and `IAbsoluteDirectoryPath` that flush a file, or the entries of a directory, to disk so that they survive a power loss; see [Flushing to Disk](https://www.singulink.com/Docs/Singulink.IO.FileSystem/articles/guides/file-operations.html#flushing-to-disk)

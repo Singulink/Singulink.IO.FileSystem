@@ -2,37 +2,49 @@
 
 # File Names and Extensions
 
-Every path has a <xref:Singulink.IO.IPath.Name?displayProperty=nameWithType>: the final segment of the path. File paths additionally split that name into a base portion and an extension. The library exposes helpers to read those parts and to derive new file paths with a different extension, while always validating the result against the path's <xref:Singulink.IO.PathFormat> and <xref:Singulink.IO.PathOptions>.
+Every path has a <xref:Singulink.IO.IPath.Name?displayProperty=nameWithType>: the final segment of the path. File paths additionally split that name into a base portion and an extension. The library's helpers read those parts and derive new file paths with a different extension, and they always validate the result against the path's <xref:Singulink.IO.PathFormat> and <xref:Singulink.IO.PathOptions>.
 
 ## Reading the Name
 
 <xref:Singulink.IO.IPath.Name?displayProperty=nameWithType> returns the final segment for any path:
 
 ```csharp
-FilePath.ParseAbsolute(@"C:\Apps\MyApp\data.json").Name;   // "data.json"
-DirectoryPath.ParseAbsolute(@"C:\Apps\MyApp").Name;        // "MyApp"
+_ = FilePath.ParseAbsolute(@"C:\Apps\MyApp\data.json").Name;   // "data.json"
+_ = DirectoryPath.ParseAbsolute(@"C:\Apps\MyApp").Name;        // "MyApp"
 ```
 
 A directory's name does not include the trailing separator that its <xref:Singulink.IO.IPath.PathDisplay?displayProperty=nameWithType> ends with. For roots, <xref:Singulink.IO.IPath.Name> returns the root segment (e.g. `"C:"` for a Windows drive root or `"/"` on Unix).
 
 ## Single Extensions and Multi-Extensions
 
-A file name doesn't say where its extension starts: `backup.tar.gz` has the extension `.tar.gz`, but `my.report.v2.pdf` has the extension `.pdf`. The file path members come in two families for that reason, and the member names say which family a member belongs to.
+A file name doesn't say where its extension starts: `backup.tar.gz` has the extension `.tar.gz`, but `my.report.v2.pdf` has the extension `.pdf`. So the file path members come in two families, and the member names say which:
 
-**Single extension** (members named `…Extension`): <xref:Singulink.IO.IFilePath.Extension>, <xref:Singulink.IO.IFilePath.NameWithoutExtension>, <xref:Singulink.IO.IFilePath.HasExtension*>, <xref:Singulink.IO.IFilePath.WithExtension*>, <xref:Singulink.IO.IFilePath.AddExtension*> and <xref:Singulink.IO.IFilePath.RemoveExtension*> work with the last extension, the part of the name from the last dot. The four that take an extension (`HasExtension`, `WithExtension`, `AddExtension` and `RemoveExtension`) take one with a single part (`.gz`, not `.tar.gz`). A successful call keeps <xref:Singulink.IO.IFilePath.Extension> accurate: for any non-empty extension `x` they accept, `path.WithExtension(x).Extension` and `path.AddExtension(x).Extension` are `x`, `path.HasExtension(x)` is `true` exactly when `path.Extension` equals `x` ignoring case, and `path.RemoveExtension(x)` succeeds only when `path.HasExtension(x)` is `true`.
+- `…Extension` members work with the last extension (`.gz`).
+- `…MultiExtension` members work with an extension of one or more parts (`.gz` or `.tar.gz`).
 
-**Multi-extension** (members named `…MultiExtension`): <xref:Singulink.IO.IFilePath.HasMultiExtension*>, <xref:Singulink.IO.IFilePath.GetMultiExtension*>, <xref:Singulink.IO.IFilePath.AddMultiExtension*> and <xref:Singulink.IO.IFilePath.RemoveMultiExtension*> work with a multi-extension, which has one or more parts (`.gz` or `.tar.gz`). For any non-empty extension `x` they accept, `path.AddMultiExtension(x)` gives a path whose `HasMultiExtension(x)` is `true` and whose `GetMultiExtension(x)` returns `x`, and `RemoveMultiExtension(x)` on that path gives back `path`. With an extension of one part, they give the same results as the single extension members.
+| Member | What it does | On `backup.tar.gz` |
+|---|---|---|
+| <xref:Singulink.IO.IFilePath.Extension> | The last extension, from the last dot | `.gz` |
+| <xref:Singulink.IO.IFilePath.NameWithoutExtension> | The name without the last extension | `backup.tar` |
+| <xref:Singulink.IO.IFilePath.HasExtension*> | Whether the last extension is the given one | `HasExtension(".gz")` is `true` |
+| <xref:Singulink.IO.IFilePath.WithExtension*> | Replaces the last extension | `WithExtension(".bz2")` gives `backup.tar.bz2` |
+| <xref:Singulink.IO.IFilePath.AddExtension*> | Appends a single extension | `AddExtension(".enc")` gives `backup.tar.gz.enc` |
+| <xref:Singulink.IO.IFilePath.RemoveExtension*> | Removes a single extension from the end | `RemoveExtension(".gz")` gives `backup.tar` |
+| <xref:Singulink.IO.IFilePath.HasMultiExtension*> | Whether the name ends with the given multi-extension | `HasMultiExtension(".tar.gz")` is `true` |
+| <xref:Singulink.IO.IFilePath.GetMultiExtension*> | The longest of the known multi-extensions that the name ends with, otherwise the last extension | `GetMultiExtension(".tar.gz", ".zip")` is `.tar.gz` |
+| <xref:Singulink.IO.IFilePath.AddMultiExtension*> | Appends a multi-extension | `AddMultiExtension(".sig")` gives `backup.tar.gz.sig` |
+| <xref:Singulink.IO.IFilePath.RemoveMultiExtension*> | Removes a multi-extension from the end | `RemoveMultiExtension(".tar.gz")` gives `backup` |
 
-<xref:Singulink.IO.IFilePath.HasExtension*>, <xref:Singulink.IO.IFilePath.RemoveExtension*>, <xref:Singulink.IO.IFilePath.HasMultiExtension*>, <xref:Singulink.IO.IFilePath.GetMultiExtension*> and <xref:Singulink.IO.IFilePath.RemoveMultiExtension*> ignore case on every platform, so `photo.JPG` has the extension `.jpg` on Unix too. The [extension rules](#extension-rules) say which extensions each family takes.
+The members that check or remove an extension ignore case on every platform, so `photo.JPG` has the extension `.jpg` on Unix too. A single extension member throws <xref:System.ArgumentException> for an extension with more than one part. [Extension Rules](../reference/extension-rules.md) says which extensions each family takes and what a successful call guarantees.
 
 ## File Name Without Extension
 
 <xref:Singulink.IO.IFilePath.NameWithoutExtension?displayProperty=nameWithType> returns the file name with the trailing extension and its dot removed:
 
 ```csharp
-FilePath.ParseRelative("report.pdf").NameWithoutExtension;        // "report"
-FilePath.ParseRelative("archive.tar.gz").NameWithoutExtension;    // "archive.tar"
-FilePath.ParseRelative("Makefile").NameWithoutExtension;          // "Makefile"
+_ = FilePath.ParseRelative("report.pdf").NameWithoutExtension;        // "report"
+_ = FilePath.ParseRelative("archive.tar.gz").NameWithoutExtension;    // "archive.tar"
+_ = FilePath.ParseRelative("Makefile").NameWithoutExtension;          // "Makefile"
 ```
 
 Only the **last** dot delimits the extension. A file name like `archive.tar.gz` has extension `.gz` and base name `archive.tar`.
@@ -42,14 +54,16 @@ Only the **last** dot delimits the extension. A file name like `archive.tar.gz` 
 <xref:Singulink.IO.IFilePath.Extension?displayProperty=nameWithType> returns the extension **including** the leading dot, or an empty string if the file has none:
 
 ```csharp
-FilePath.ParseRelative("report.pdf").Extension;        // ".pdf"
-FilePath.ParseRelative("archive.tar.gz").Extension;    // ".gz"
-FilePath.ParseRelative("Makefile").Extension;          // ""
-FilePath.ParseRelative(".gitignore").Extension;        // ".gitignore"
+_ = FilePath.ParseRelative("report.pdf").Extension;        // ".pdf"
+_ = FilePath.ParseRelative("archive.tar.gz").Extension;    // ".gz"
+_ = FilePath.ParseRelative("Makefile").Extension;          // ""
+_ = FilePath.ParseRelative(".gitignore").Extension;        // ".gitignore"
 ```
 
 > [!NOTE]
-> The last-dot rule has two edge cases. A name whose only dot is the leading one, such as `.gitignore`, is all extension: <xref:Singulink.IO.IFilePath.Extension?displayProperty=nameWithType> returns the whole name and <xref:Singulink.IO.IFilePath.NameWithoutExtension?displayProperty=nameWithType> returns an empty string. A file name that ends with a dot (only possible when parsing with <xref:Singulink.IO.PathOptions.None?displayProperty=nameWithType>) has extension `"."`; the trailing dot is preserved verbatim and treated as the extension.
+> The last-dot rule has two edge cases. The first: a name whose only dot is the leading one, such as `.gitignore`, is all extension. <xref:Singulink.IO.IFilePath.Extension?displayProperty=nameWithType> returns the whole name and <xref:Singulink.IO.IFilePath.NameWithoutExtension?displayProperty=nameWithType> returns an empty string.
+
+The second edge case is a file name that ends with a dot, which is only possible when parsing with <xref:Singulink.IO.PathOptions.None?displayProperty=nameWithType>. Its extension is `"."`: the trailing dot is preserved verbatim and treated as the extension.
 
 ## HasExtension: Check
 
@@ -64,11 +78,11 @@ archive.HasExtension(".tar.gz");   // ArgumentException: more than one part (see
 archive.HasExtension("");          // ArgumentException: the extension is empty
 ```
 
-A name that consists of the extension has it: `.gitignore` has the extension `.gitignore`, as <xref:Singulink.IO.IFilePath.Extension> also gives. <xref:Singulink.IO.IFilePath.Extension> is an empty string for a name without an extension.
+A name that consists only of the extension has that extension: `.gitignore` has the extension `.gitignore`, which is also what <xref:Singulink.IO.IFilePath.Extension> returns. For a name without an extension, <xref:Singulink.IO.IFilePath.Extension> is an empty string.
 
 ## WithExtension: Replace
 
-<xref:Singulink.IO.IFilePath.WithExtension*?displayProperty=nameWithType> returns a new path with the last extension replaced. The new extension must be empty/null or start with a single `.` and contain no further dots.
+<xref:Singulink.IO.IFilePath.WithExtension*?displayProperty=nameWithType> returns a new path with the last extension replaced. The new extension must be null or empty, or start with a single `.` and contain no further dots.
 
 ```csharp
 var report = FilePath.ParseAbsolute(@"C:\out\report.pdf");
@@ -96,7 +110,7 @@ src.AddExtension(".gz");        // backups/archive.tar.gz
 src.AddExtension(".tar.gz");    // ArgumentException: more than one part (see AddMultiExtension)
 ```
 
-A null or empty extension leaves the path unchanged. The extension becomes the last extension, so `path.AddExtension(x).Extension` is `x` for any non-empty extension it accepts.
+A null or empty extension leaves the path unchanged. The added extension becomes the last extension.
 
 ## RemoveExtension: Strip
 
@@ -111,7 +125,11 @@ archive.RemoveExtension(".tar.gz");   // ArgumentException: more than one part (
 archive.RemoveExtension("");          // C:\out\archive.TAR.GZ (unchanged)
 ```
 
-It throws <xref:System.ArgumentException> if the name doesn't end with the extension, if the extension is the whole name (a file named `.gitignore`), or if the remaining name is invalid for the supplied <xref:Singulink.IO.PathOptions> (see [Validation](#validation)).
+It throws <xref:System.ArgumentException> if:
+
+- the name doesn't end with the extension,
+- the extension is the whole name (a file named `.gitignore`), or
+- the remaining name is invalid for the supplied <xref:Singulink.IO.PathOptions> (see [Validation](#validation)).
 
 ## HasMultiExtension: Check
 
@@ -126,11 +144,11 @@ archive.HasMultiExtension(".tar");      // false
 archive.HasMultiExtension("");          // ArgumentException: the extension is empty
 ```
 
-A name that consists of the extension ends with it: `.gitignore` has the multi-extension `.gitignore`, and `.tar.gz` has the multi-extension `.tar.gz`.
+A name that consists only of the extension ends with it: `.gitignore` has the multi-extension `.gitignore`, and `.tar.gz` has the multi-extension `.tar.gz`.
 
 ## GetMultiExtension: Match
 
-<xref:Singulink.IO.IFilePath.GetMultiExtension*?displayProperty=nameWithType> gives the longest of the known multi-extensions that the file name ends with, as it was passed in, otherwise <xref:Singulink.IO.IFilePath.Extension>:
+You pass <xref:Singulink.IO.IFilePath.GetMultiExtension*?displayProperty=nameWithType> the multi-extensions that you know. It returns the longest of them that the file name ends with, exactly as you passed it, or <xref:Singulink.IO.IFilePath.Extension> when none matches:
 
 ```csharp
 FilePath.ParseRelative("backup.tar.gz").GetMultiExtension(".tar.gz", ".tar.bz2");    // ".tar.gz"
@@ -140,7 +158,7 @@ FilePath.ParseRelative("Makefile").GetMultiExtension(".tar.gz", ".tar.bz2");    
 FilePath.ParseRelative("backup.tar.gz").GetMultiExtension(".gz", ".tar.gz");         // ".tar.gz" (the longest match)
 ```
 
-Its result can be passed to <xref:Singulink.IO.IFilePath.RemoveMultiExtension*>, which leaves a name without an extension unchanged:
+You can pass its result to <xref:Singulink.IO.IFilePath.RemoveMultiExtension*>, which leaves a name without an extension unchanged:
 
 ```csharp
 var file = FilePath.ParseRelative("backups/archive.tar.gz");
@@ -159,7 +177,7 @@ data.AddMultiExtension(".tar.gz");   // backups/archive.tar.gz
 data.AddMultiExtension(".gz");       // backups/archive.gz
 ```
 
-A null or empty extension leaves the path unchanged. The new name ends with the extension, so `path.AddMultiExtension(x).HasMultiExtension(x)` is `true` for any non-empty extension it accepts.
+A null or empty extension leaves the path unchanged. The new name ends with the added multi-extension.
 
 ## RemoveMultiExtension: Strip
 
@@ -174,53 +192,25 @@ archive.RemoveMultiExtension(".zip");      // ArgumentException: the name doesn'
 archive.RemoveMultiExtension("");          // C:\out\archive.TAR.GZ (unchanged)
 ```
 
-It throws <xref:System.ArgumentException> if the name doesn't end with the extension, if the extension is the whole name (a file named `.tar.gz`), or if the remaining name is invalid for the supplied <xref:Singulink.IO.PathOptions> (see [Validation](#validation)).
+It throws <xref:System.ArgumentException> if:
+
+- the name doesn't end with the extension,
+- the extension is the whole name (a file named `.tar.gz`), or
+- the remaining name is invalid for the supplied <xref:Singulink.IO.PathOptions> (see [Validation](#validation)).
 
 ## Extension Rules
 
-A **single extension** starts with a dot and has no other dots: `.gz` is accepted, `gz`, `.tar.gz` and `..` are not. <xref:Singulink.IO.IFilePath.HasExtension*>, <xref:Singulink.IO.IFilePath.WithExtension*>, <xref:Singulink.IO.IFilePath.AddExtension*> and <xref:Singulink.IO.IFilePath.RemoveExtension*> take single extensions and throw <xref:System.ArgumentException> for any other shape, including a multi-extension with several parts.
+A single extension starts with a dot and has no other dots, such as `.gz`. A multi-extension has one or more such parts, such as `.tar.gz`. An empty extension:
 
-A **multi-extension** starts with a dot, and every dot is followed by a character other than a dot: `.gz` and `.tar.gz` are accepted, `gz`, `..gz`, `.tar..gz` and `.tar.` are not. <xref:Singulink.IO.IFilePath.HasMultiExtension*>, <xref:Singulink.IO.IFilePath.GetMultiExtension*>, <xref:Singulink.IO.IFilePath.AddMultiExtension*> and <xref:Singulink.IO.IFilePath.RemoveMultiExtension*> take multi-extensions and throw <xref:System.ArgumentException> for any other shape.
+- leaves the path unchanged when you add or remove it,
+- removes the last extension in <xref:Singulink.IO.IFilePath.WithExtension*>, and
+- throws in the members that check for an extension.
 
-A lone dot `.` is accepted by both families, since that is the <xref:Singulink.IO.IFilePath.Extension> of a name that ends with a dot. Characters that names can't have in the path format (such as `?` on Windows) are rejected. The extensions each family takes are the ones for which `format.IsValidExtension(extension, PathOptions.None)` (single) or `format.IsValidMultiExtension(extension, PathOptions.None)` (multi) returns `true`; the members that make a new name also check it with the options they are given (see [Validation](#validation)).
-
-An empty extension:
-
-- leaves the path unchanged in <xref:Singulink.IO.IFilePath.AddExtension*>, <xref:Singulink.IO.IFilePath.AddMultiExtension*>, <xref:Singulink.IO.IFilePath.RemoveExtension*> and <xref:Singulink.IO.IFilePath.RemoveMultiExtension*>;
-- removes the last extension in <xref:Singulink.IO.IFilePath.WithExtension*>;
-- throws in <xref:Singulink.IO.IFilePath.HasExtension*>, <xref:Singulink.IO.IFilePath.HasMultiExtension*> and <xref:Singulink.IO.IFilePath.GetMultiExtension*>.
+[Extension Rules](../reference/extension-rules.md) gives every case.
 
 ## Validation
 
-<xref:Singulink.IO.IFilePath.WithExtension*>, <xref:Singulink.IO.IFilePath.AddExtension*>, <xref:Singulink.IO.IFilePath.AddMultiExtension*>, <xref:Singulink.IO.IFilePath.RemoveExtension*> and <xref:Singulink.IO.IFilePath.RemoveMultiExtension*> validate the **new file name** against the supplied <xref:Singulink.IO.PathOptions> (default <xref:Singulink.IO.PathOptions.NoUnfriendlyNames?displayProperty=nameWithType>). The rest of the path is not re-parsed.
-
-```csharp
-var path = FilePath.ParseRelative("data");
-
-path.WithExtension(".txt ");                     // throws: new name "data.txt " ends with a space
-path.WithExtension(".");                         // throws: new name "data." ends with a dot
-path.WithExtension(".txt ", PathOptions.None);   // "data.txt " (validation relaxed)
-```
-
-The new name also can't be `.` or `..`, which would make the path a directory path.
-
-<xref:Singulink.IO.PathFormat.IsValidExtension*?displayProperty=nameWithType> checks a single extension, the kind the single extension members take:
-
-```csharp
-PathFormat.Universal.IsValidExtension(".tar.gz");   // false: multiple dots
-PathFormat.Universal.IsValidExtension("gz");        // false: no leading dot
-PathFormat.Universal.IsValidExtension(".gz");       // true
-PathFormat.Universal.IsValidExtension("");          // true: empty is valid
-```
-
-<xref:Singulink.IO.PathFormat.IsValidMultiExtension*?displayProperty=nameWithType> checks a multi-extension, checking each part as <xref:Singulink.IO.PathFormat.IsValidExtension*> checks a single extension with the given options (<xref:Singulink.IO.PathOptions.NoUnfriendlyNames?displayProperty=nameWithType> when none are given):
-
-```csharp
-PathFormat.Universal.IsValidMultiExtension(".tar.gz");                     // true
-PathFormat.Universal.IsValidMultiExtension(".tar .gz");                    // false: ".tar " ends with a space
-PathFormat.Universal.IsValidMultiExtension(".tar .gz", PathOptions.None);  // true
-PathFormat.Universal.IsValidMultiExtension(".tar..gz");                    // false: empty part
-```
+The members that make a new file name check that name against the <xref:Singulink.IO.PathOptions> you give them, <xref:Singulink.IO.PathOptions.NoUnfriendlyNames?displayProperty=nameWithType> by default. So giving the file `data` the extension `.txt ` throws, because the new name ends with a space. To check an extension yourself, use <xref:Singulink.IO.PathFormat.IsValidExtension*?displayProperty=nameWithType> or <xref:Singulink.IO.PathFormat.IsValidMultiExtension*?displayProperty=nameWithType>. See [Validation of the New Name](../reference/extension-rules.md#validation-of-the-new-name).
 
 ## Renaming
 

@@ -2,7 +2,7 @@
 
 # Drive and Disk Information
 
-The library does not have a "drive" concept. Drives are a Windows-centric idea, and they get the wrong answer in many real-world scenarios: UNC paths, Unix mount points, per-user quotas, drives mounted into a subdirectory. Disk-space and file-system metadata is exposed instead on every <xref:Singulink.IO.IAbsoluteDirectoryPath>, where it can answer the question for the actual location you care about.
+The library does not have a "drive" concept. Drives are a Windows-centric idea, and they get the wrong answer in many real-world scenarios: UNC paths, Unix mount points, per-user quotas, drives mounted into a subdirectory. Instead, every <xref:Singulink.IO.IAbsoluteDirectoryPath> exposes disk-space and file-system metadata, so that it can answer the question for the actual location you care about.
 
 ## What's Available
 
@@ -69,12 +69,12 @@ UNC paths (`\\server\share\...`) are first-class citizens. All disk-space and fi
 
 ```csharp
 var share = DirectoryPath.ParseAbsolute(@"\\fileserver\projects\my-app");
-share.AvailableFreeSpace;   // works
-share.IsUnc;                // true
+long free = share.AvailableFreeSpace;   // works
+bool isUnc = share.IsUnc;               // true
 ```
 
 > [!IMPORTANT]
-> <xref:System.IO.DriveInfo> cannot answer questions about UNC paths. If you previously special-cased UNC handling because of <xref:System.IO.DriveInfo> limitations, those workarounds can be removed when migrating to this library.
+> <xref:System.IO.DriveInfo> cannot answer questions about UNC paths. If you previously special-cased UNC handling because of <xref:System.IO.DriveInfo> limitations, you can remove those workarounds when migrating to this library.
 
 ## Drive Type and File System
 

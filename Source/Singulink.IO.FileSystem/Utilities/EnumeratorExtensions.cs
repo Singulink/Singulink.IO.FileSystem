@@ -11,9 +11,7 @@ internal static class EnumeratorExtensions
 }
 
 internal readonly ref struct EnumerableEnumerator<TEnumerator>(TEnumerator enumerator)
-#if NET9_0_OR_GREATER
     where TEnumerator : allows ref struct
-#endif
 {
     private readonly TEnumerator _enumerator = enumerator;
 

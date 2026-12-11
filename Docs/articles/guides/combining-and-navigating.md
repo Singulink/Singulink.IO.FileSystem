@@ -2,7 +2,7 @@
 
 # Combining and Navigating Paths
 
-Paths are immutable, so every "modification" returns a new path object. New paths are built from existing ones with the `+` operator, the combine methods on <xref:Singulink.IO.IDirectoryPath> (<xref:Singulink.IO.IDirectoryPath.Combine*>, <xref:Singulink.IO.IDirectoryPath.CombineDirectory*> and <xref:Singulink.IO.IDirectoryPath.CombineFile*>) and navigation members such as <xref:Singulink.IO.IPath.ParentDirectory?displayProperty=nameWithType> and <xref:Singulink.IO.IAbsolutePath.RootDirectory?displayProperty=nameWithType>. All combinations preserve type strength: combining an absolute directory with a relative file produces an absolute file, and so on.
+Paths are immutable, so every "modification" returns a new path object. You build new paths from existing ones with the `+` operator, the combine methods on <xref:Singulink.IO.IDirectoryPath> (<xref:Singulink.IO.IDirectoryPath.Combine*>, <xref:Singulink.IO.IDirectoryPath.CombineDirectory*> and <xref:Singulink.IO.IDirectoryPath.CombineFile*>) and navigation members such as <xref:Singulink.IO.IPath.ParentDirectory?displayProperty=nameWithType> and <xref:Singulink.IO.IAbsolutePath.RootDirectory?displayProperty=nameWithType>. Every combination keeps the strong type: combining an absolute directory with a relative file produces an absolute file, and so on.
 
 ## The + Operator
 
@@ -39,37 +39,30 @@ IAbsoluteFilePath cfgFile = baseDir.CombineFile("config/app.json");
 IAbsoluteDirectoryPath dataDir = baseDir.CombineDirectory("data");
 ```
 
-By default, the string is parsed using the parent's <xref:Singulink.IO.IPath.PathFormat?displayProperty=nameWithType> and <xref:Singulink.IO.PathOptions.NoUnfriendlyNames?displayProperty=nameWithType>. Override either:
+By default, these methods parse the string with the parent's <xref:Singulink.IO.IPath.PathFormat?displayProperty=nameWithType> and with <xref:Singulink.IO.PathOptions.NoUnfriendlyNames?displayProperty=nameWithType>. You can override either:
 
 ```csharp
 IAbsoluteFilePath portable = baseDir.CombineFile("data/users.json", PathFormat.Universal);
 IAbsoluteDirectoryPath relaxed = baseDir.CombineDirectory(rawDir, PathOptions.None);
 ```
 
-The `format` argument on these overloads is the <xref:Singulink.IO.PathFormat> used to parse the string, which is always parsed as a relative path. The only formats that combine cleanly with the base are <xref:Singulink.IO.PathFormat.Universal?displayProperty=nameWithType> (always works) and the base directory's own <xref:Singulink.IO.IPath.PathFormat?displayProperty=nameWithType> (the default when no format is passed). Passing a different platform-specific format than the base throws unless the base itself is <xref:Singulink.IO.PathFormat.Universal?displayProperty=nameWithType>. See [Path Formats](path-formats.md#combining-across-formats) for the cross-format combine rules.
+The `format` argument on these overloads is the <xref:Singulink.IO.PathFormat> that the method parses the string with. It always parses the string as a relative path. Only two formats combine cleanly with the base:
+
+- <xref:Singulink.IO.PathFormat.Universal?displayProperty=nameWithType>, which always works.
+- The base directory's own <xref:Singulink.IO.IPath.PathFormat?displayProperty=nameWithType>, the default when you pass no format.
+
+A platform-specific format other than the base's throws, unless the base itself is <xref:Singulink.IO.PathFormat.Universal?displayProperty=nameWithType>. See [Windows, Unix and Portable Paths](path-formats.md#combining-across-formats) for the cross-format combine rules.
 
 > [!TIP]
 > If you'll combine the same relative path more than once, parse it into an <xref:Singulink.IO.IRelativePath> once and reuse it. Combining a parsed relative path is cheaper and skips re-validation.
 
 #### Combining Untrusted Strings
 
-The string overloads throw <xref:System.ArgumentException> when the string is not a valid relative path. When that is an expected outcome, parse the string first with <xref:Singulink.IO.FilePath.TryParseRelative*?displayProperty=nameWithType> or <xref:Singulink.IO.DirectoryPath.TryParseRelative*?displayProperty=nameWithType> and combine the result:
-
-```csharp
-var options = PathOptions.NoUnfriendlyNames | PathOptions.NoNavigation;
-
-if (FilePath.TryParseRelative(userInput, options, out IRelativeFilePath? relative))
-{
-    IAbsoluteFilePath target = baseDir + relative;
-    // ...
-}
-```
-
-<xref:Singulink.IO.PathOptions.NoNavigation?displayProperty=nameWithType> matters here. Without it, a relative path such as `../../x.txt` parses successfully, and combining it can still throw if its `..` segments walk past the root of the base directory.
+The string overloads throw <xref:System.ArgumentException> when the string is not a valid relative path. For a string from a user or a request, parse it first and combine the result, as [Keep It Inside a Directory](accepting-user-paths.md#keep-it-inside-a-directory) shows.
 
 ## Generic Combine
 
-For code that works with arbitrary relative paths, <xref:Singulink.IO.IDirectoryPath.Combine*?displayProperty=nameWithType> accepting an <xref:Singulink.IO.IRelativePath> returns the unifying base type (<xref:Singulink.IO.IPath>, <xref:Singulink.IO.IAbsolutePath> or <xref:Singulink.IO.IRelativePath> depending on the receiver). Pattern match on the result if you need the specific type:
+For code that works with arbitrary relative paths, the <xref:Singulink.IO.IDirectoryPath.Combine*?displayProperty=nameWithType> overload that takes an <xref:Singulink.IO.IRelativePath> returns the unifying base type: <xref:Singulink.IO.IPath>, <xref:Singulink.IO.IAbsolutePath> or <xref:Singulink.IO.IRelativePath>, depending on the directory you call it on. Pattern match on the result if you need the specific type:
 
 ```csharp
 IAbsolutePath result = baseDir.Combine(someRelative);
@@ -79,7 +72,7 @@ if (result is IAbsoluteFilePath file) { /* ... */ }
 
 ## Walking Upward: ParentDirectory
 
-Every path has a <xref:Singulink.IO.IPath.ParentDirectory?displayProperty=nameWithType>. For files it's always the containing directory; for directories it's `null` when the path is a root or otherwise has no parent (check <xref:Singulink.IO.IPath.HasParentDirectory?displayProperty=nameWithType> first).
+Every path has a <xref:Singulink.IO.IPath.ParentDirectory?displayProperty=nameWithType>. For a file it is always the containing directory. For a directory it is `null` when the path is a root or otherwise has no parent, so check <xref:Singulink.IO.IPath.HasParentDirectory?displayProperty=nameWithType> first.
 
 ```csharp
 IAbsoluteFilePath cfg = FilePath.ParseAbsolute(@"C:\Apps\MyApp\config\app.json");
@@ -142,7 +135,7 @@ IAbsoluteDirectoryPath baseDir = DirectoryPath.GetAppBase();   // current format
 IAbsoluteFilePath cfg = baseDir + portableCfg;                 // current format
 ```
 
-Combining two specific formats that don't match (e.g. Windows + Unix) is an error. See the table in [Path Formats](path-formats.md#combining-across-formats).
+Combining two specific formats that don't match (e.g. Windows + Unix) is an error. See the table in [Windows, Unix and Portable Paths](path-formats.md#combining-across-formats).
 
 ## Next Steps
 

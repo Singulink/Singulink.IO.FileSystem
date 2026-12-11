@@ -112,10 +112,11 @@ public abstract partial class PathFormat
                     name = name[..nameLength];
 
                 // Reserved device names:
-                // CON, PRN, AUX, NUL, COM1 to COM9, LPT1 to LPT9
+                // CON, PRN, AUX, NUL, COM1 to COM9, LPT1 to LPT9, and COM or LPT followed by superscript 1, 2 or 3 (U+00B9, U+00B2, U+00B3)
 
                 if ((name.Length == 3 && (name.Equals("CON", cmp) || name.Equals("PRN", cmp) || name.Equals("AUX", cmp) || name.Equals("NUL", cmp))) ||
-                    (name.Length == 4 && (name[3] is >= '1' and <= '9') && (name.StartsWith("COM", cmp) || name.StartsWith("LPT", cmp))))
+                    (name.Length == 4 && (name[3] is (>= '1' and <= '9') or '\u00B9' or '\u00B2' or '\u00B3') &&
+                     (name.StartsWith("COM", cmp) || name.StartsWith("LPT", cmp))))
                 {
                     if (!collect)
                     {

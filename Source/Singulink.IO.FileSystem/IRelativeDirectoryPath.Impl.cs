@@ -18,26 +18,44 @@ public partial interface IRelativeDirectoryPath
         public override IRelativeDirectoryPath? ParentDirectory
         {
             get {
+                // The root of a rooted path has no parent and is never cached, so null here only means that the parent is not known yet.
+                var parent = KnownParentDirectory;
+
+                if (parent is not null)
+                    return parent;
+
                 if (!HasParentDirectory)
                     return null;
 
-                if (PathDisplay.Length is 0)
-                    return PathFormat.RelativeParentDirectory;
-
-                string parentPath;
-
-                if (!IsRooted && PathFormat.GetEntryName(PathDisplay, 0).Length is 0)
-                {
-                    // PathDisplay is a series of "../" navigations; append another parent nav segment.
-                    parentPath = PathDisplay + PathFormat.RelativeParentDirectory.PathDisplay;
-                }
-                else
-                {
-                    parentPath = PathFormat.GetParentDirectoryPath(PathDisplay, RootLength).ToString();
-                }
-
-                return new Impl(parentPath, RootLength, PathFormat, InheritedValidity);
+                return KnownParentDirectory = CreateParentDirectory();
             }
+        }
+
+        private IRelativeDirectoryPath CreateParentDirectory()
+        {
+            if (PathDisplay.Length is 0)
+                return PathFormat.RelativeParentDirectory;
+
+            string parentPath;
+
+            if (!IsRooted && PathFormat.GetEntryName(PathDisplay, 0).Length is 0)
+            {
+                // PathDisplay is a series of "../" navigations; append another parent nav segment.
+                parentPath = PathDisplay + PathFormat.RelativeParentDirectory.PathDisplay;
+            }
+            else
+            {
+                var parentSpan = PathFormat.GetParentDirectoryPath(PathDisplay, RootLength);
+
+                // A single name is in the current directory, so the format's shared instance is returned instead of a new one. See the parent of a
+                // relative file path for why sharing it is safe.
+                if (parentSpan.Length is 0)
+                    return PathFormat.RelativeCurrentDirectory;
+
+                parentPath = parentSpan.ToString();
+            }
+
+            return new Impl(parentPath, RootLength, PathFormat, InheritedValidity);
         }
 
         public IRelativeDirectoryPath Combine(IRelativeDirectoryPath path) => (IRelativeDirectoryPath)Combine(path, nameof(path));
@@ -94,10 +112,15 @@ public partial interface IRelativeDirectoryPath
             // A name that is valid in the universal format is also valid in the other formats with the same options.
             int validity = InheritedValidity & ((IPath.Impl)path).InheritedValidity;
 
-            if (path is IDirectoryPath)
-                return new Impl(newPath, rootLength, mutualFormat, validity);
-            else
-                return new IRelativeFilePath.Impl(newPath, rootLength, mutualFormat, validity);
+            IRelativePath.Impl result = path is IDirectoryPath
+                ? new Impl(newPath, rootLength, mutualFormat, validity)
+                : new IRelativeFilePath.Impl(newPath, rootLength, mutualFormat, validity);
+
+            // Appending a single entry name to this path, in this path's format, makes a path whose parent is this directory.
+            if (parentDirNavCount is 0 && mutualFormat == PathFormat && PathFormat.IsSingleEntry(appendPath.Span))
+                result.KnownParentDirectory = this;
+
+            return result;
         }
 
         private string? GetBasePathForAppending(int parentDirNavCount)

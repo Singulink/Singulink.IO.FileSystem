@@ -2,7 +2,7 @@
 
 # Singulink.IO.FileSystem
 
-**Singulink.IO.FileSystem** is a reliable cross-platform library that provides strongly-typed file/directory path manipulation and file system access in .NET. It has been designed to encourage developers to code with explicit intent in such a way that their applications can work seamlessly and bug free across both Unix and Windows file systems under all conditions. `System.IO.*` has numerous pitfalls that make most file system code out in the wild fragile and problematic in edge cases, and it contains behavioral inconsistencies between Unix and Windows file systems that this library abstracts and handles so you don't have to worry about them.
+**Singulink.IO.FileSystem** is a reliable cross-platform library that provides strongly-typed file/directory path manipulation and file system access in .NET. It encourages developers to code with explicit intent, so that their applications work seamlessly and bug free on both Unix and Windows file systems under all conditions. `System.IO.*` has numerous pitfalls that make most file system code out in the wild fragile in edge cases. It also behaves differently on Unix and Windows file systems; this library handles those differences so you don't have to worry about them.
 
 ### About Singulink
 
@@ -12,7 +12,7 @@
 
 The package is available on NuGet - simply install the `Singulink.IO.FileSystem` package.
 
-**Supported Runtimes**: .NET 8.0+
+**Supported Runtimes**: .NET 10.0+
 
 ## Information and Links
 

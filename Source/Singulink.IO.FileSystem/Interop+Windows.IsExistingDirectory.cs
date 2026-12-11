@@ -8,7 +8,7 @@ internal static partial class Interop
         /// Gets a value indicating whether the path points to an existing directory, without allocating: <see cref="File.GetAttributes(string)"/> copies a
         /// directory's path to trim its trailing separator. A <see langword="false"/> result does not say what is wrong.
         /// </summary>
-        public static bool IsExistingDirectory(IAbsoluteDirectoryPath.Impl dir)
+        public static bool IsExistingDirectory(IAbsoluteDirectoryPath dir)
         {
             using (MediaInsertionPromptGuard.Enter())
             {

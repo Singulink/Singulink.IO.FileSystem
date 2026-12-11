@@ -1,8 +1,8 @@
 <div class="article">
 
-# Interop and Migration
+# Moving From System.IO
 
-This article is a practical guide for code that already uses `System.IO`, either because you're migrating an existing application or because you depend on a third-party library that takes <xref:System.String>, <xref:System.IO.FileInfo> or <xref:System.IO.DirectoryInfo> parameters. The library is designed to coexist with `System.IO` so you can adopt it incrementally.
+This article is a practical guide for code that already uses `System.IO`. You may be migrating an existing application, or depend on a third-party library that takes <xref:System.String>, <xref:System.IO.FileInfo> or <xref:System.IO.DirectoryInfo> parameters. The library is designed to coexist with `System.IO`, so you can adopt it incrementally.
 
 ## Bridging at the Boundaries
 
@@ -25,7 +25,7 @@ Use <xref:Singulink.IO.PathOptions.None?displayProperty=nameWithType> when the s
 
 If the string may not be a valid path at all, the non-throwing <xref:Singulink.IO.FilePath.TryParseAbsolute*?displayProperty=nameWithType> (or one of the other `Try` parse methods) reports failure through its return value instead of an exception.
 
-See [Parsing Paths](parsing-paths.md) and [PathOptions](path-options.md).
+See [Parsing Paths](../guides/parsing-paths.md) and [Choosing Path Options](../guides/path-options.md).
 
 ## Paths → Strings
 
@@ -152,7 +152,7 @@ A reference of common `System.IO` operations and their library equivalents:
 | <xref:System.IO.DriveInfo.DriveType?displayProperty=nameWithType> | <xref:Singulink.IO.IAbsoluteDirectoryPath.DriveType?displayProperty=nameWithType> |
 | <xref:System.IO.DriveInfo.DriveFormat?displayProperty=nameWithType> | <xref:Singulink.IO.IAbsoluteDirectoryPath.FileSystem?displayProperty=nameWithType> |
 
-See [Drive and Disk Information](drive-and-disk-info.md).
+See [Drive and Disk Information](../guides/drive-and-disk-info.md).
 
 ## Migration Strategy
 
@@ -160,7 +160,7 @@ A pragmatic order of operations:
 
 1. **Adopt at the edges first.** New code parses inputs into path objects; old code keeps working with strings until you touch it.
 2. **Use <xref:Singulink.IO.SystemExtensions.ToPath*?displayProperty=nameWithType> to bridge existing <xref:System.IO.FileInfo> / <xref:System.IO.DirectoryInfo> chains** without rewriting the calling code.
-3. **Replace `try`/`catch` ladders with the parse-vs-IO split.** Anything inside a parse step catches <xref:System.ArgumentException>; anything inside an I/O step catches <xref:System.IO.IOException>. Where a failed parse is routine, the `Try` parse methods avoid the exception altogether. See [Exception Handling](exception-handling.md).
+3. **Replace `try`/`catch` ladders with the parse-vs-IO split.** Anything inside a parse step catches <xref:System.ArgumentException>; anything inside an I/O step catches <xref:System.IO.IOException>. Where a failed parse is routine, the `Try` parse methods avoid the exception altogether. See [Handling Errors](../guides/exception-handling.md).
 4. **Convert <xref:System.IO.Directory.GetFiles*?displayProperty=nameWithType> / <xref:System.IO.Directory.EnumerateFiles*?displayProperty=nameWithType> calls** to `GetChild*` enumeration with <xref:Singulink.IO.SearchOptions>. Pay attention to <xref:Singulink.IO.SearchOptions.MatchCasing?displayProperty=nameWithType>: the library's case-insensitive default is consistent across platforms, which is a behavior change from `System.IO` on Unix.
 5. **Drop <xref:System.IO.DriveInfo> workarounds.** UNC paths, mounted subdirectories and per-user quotas are all handled by the disk-space members on absolute directories.
 
@@ -181,7 +181,7 @@ Don't use <xref:Singulink.IO.IPath.PathDisplay?displayProperty=nameWithType> for
 
 Two guides go deeper on the ideas used here:
 
-- [Path Formats](path-formats.md): the difference between <xref:Singulink.IO.IPath.PathDisplay?displayProperty=nameWithType>, <xref:Singulink.IO.IAbsolutePath.PathExport?displayProperty=nameWithType> and <xref:Singulink.IO.IPath.ToString*?displayProperty=nameWithType>.
-- [Exception Handling](exception-handling.md): replace `System.IO` catch ladders with the cleaner two-phase model.
+- [Windows, Unix and Portable Paths](../guides/path-formats.md): the difference between <xref:Singulink.IO.IPath.PathDisplay?displayProperty=nameWithType>, <xref:Singulink.IO.IAbsolutePath.PathExport?displayProperty=nameWithType> and <xref:Singulink.IO.IPath.ToString*?displayProperty=nameWithType>.
+- [Handling Errors](../guides/exception-handling.md): replace `System.IO` catch ladders with the cleaner two-phase model.
 
 </div>

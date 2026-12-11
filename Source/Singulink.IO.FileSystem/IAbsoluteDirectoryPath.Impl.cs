@@ -74,11 +74,17 @@ public partial interface IAbsoluteDirectoryPath
         public override IAbsoluteDirectoryPath? ParentDirectory
         {
             get {
+                // A root directory has no parent and is never cached, so null here only means that the parent is not known yet.
+                var parent = KnownParentDirectory;
+
+                if (parent is not null)
+                    return parent;
+
                 if (!HasParentDirectory)
                     return null;
 
                 var parentPath = PathFormat.GetParentDirectoryPath(PathDisplay, RootLength);
-                return new Impl(parentPath.ToString(), RootLength, PathFormat, InheritedValidity);
+                return KnownParentDirectory = new Impl(parentPath.ToString(), RootLength, PathFormat, InheritedValidity);
             }
         }
 
@@ -272,7 +278,7 @@ public partial interface IAbsoluteDirectoryPath
 
         public IAbsolutePath Combine(IRelativePath path) => Combine(path, nameof(path));
 
-        private IAbsolutePath Combine(IRelativePath path, string? formatSourceParamName)
+        private IAbsolutePath.Impl Combine(IRelativePath path, string? formatSourceParamName)
         {
             if (PathFormat.GetMutualFormat(PathFormat, path.PathFormat) != PathFormat)
                 throw new ArgumentException($"The provided path's format is not universal and does not match the '{PathFormat}' base dir format.", formatSourceParamName);
@@ -289,10 +295,21 @@ public partial interface IAbsoluteDirectoryPath
             // A name that is valid in the universal format is also valid in the other formats with the same options.
             int validity = InheritedValidity & ((IPath.Impl)path).InheritedValidity;
 
-            if (path is IDirectoryPath)
-                return new Impl(newPath, RootLength, PathFormat, validity);
-            else
-                return new IAbsoluteFilePath.Impl(newPath, RootLength, PathFormat, validity);
+            IAbsolutePath.Impl result = path is IDirectoryPath
+                ? new Impl(newPath, RootLength, PathFormat, validity)
+                : new IAbsoluteFilePath.Impl(newPath, RootLength, PathFormat, validity);
+
+            if (parentDirNavCount is 0)
+            {
+                // Appending a single entry name to this directory makes a path whose parent is this directory, and appending nothing makes a path equal
+                // to this one, with the same parent.
+                if (PathFormat.IsSingleEntry(appendPath.Span))
+                    result.KnownParentDirectory = this;
+                else if (appendPath.Length is 0)
+                    result.KnownParentDirectory = KnownParentDirectory;
+            }
+
+            return result;
         }
 
         private string? GetBasePathForAppending(int parentDirNavCount)
@@ -417,6 +434,22 @@ public partial interface IAbsoluteDirectoryPath
             {
                 throw Ex.Convert(ex);
             }
+        }
+
+        public DirectoryMoveResult TryMoveToExclusive(IAbsoluteDirectoryPath destinationDir)
+        {
+            PathFormat.EnsureCurrent();
+            destinationDir.PathFormat.EnsureCurrent(nameof(destinationDir));
+
+            // A root is not an entry of a directory, so there is nothing to rename, and what the system says to the attempt differs by platform.
+            if (IsRoot)
+                throw new IOException($"The root directory '{PathDisplay}' cannot be moved.");
+
+            var status = PathFormat == PathFormat.Windows
+                ? Interop.Windows.TryMoveDirectoryExclusive(this, destinationDir)
+                : Interop.Unix.TryMoveDirectoryExclusive(this, destinationDir);
+
+            return new DirectoryMoveResult(status, this, destinationDir);
         }
 
         public void FlushToDisk(bool ignoreNotFound = false)
@@ -587,13 +620,17 @@ public partial interface IAbsoluteDirectoryPath
                     if (entryInfo is DirectoryInfo dirInfo)
                     {
                         string resultPath = $"{PathDisplay}{relativePath}{PathFormat.SeparatorAsString}";
-                        var dir = new IAbsoluteDirectoryPath.Impl(resultPath, RootLength, PathFormat, PathValidity.Unknown);
+                        var dir = new IAbsoluteDirectoryPath.Impl(resultPath, RootLength, PathFormat, PathValidity.Unknown) {
+                            KnownParentDirectory = GetParentForChild(relativePath),
+                        };
                         cachedInfo = new CachedDirectoryInfo(dirInfo, dir);
                     }
                     else if (entryInfo is FileInfo fileInfo)
                     {
                         string resultPath = $"{PathDisplay}{relativePath}";
-                        var file = new IAbsoluteFilePath.Impl(resultPath, RootLength, PathFormat, PathValidity.Unknown);
+                        var file = new IAbsoluteFilePath.Impl(resultPath, RootLength, PathFormat, PathValidity.Unknown) {
+                            KnownParentDirectory = GetParentForChild(relativePath),
+                        };
                         cachedInfo = new CachedFileInfo(fileInfo, file);
                     }
                     else
@@ -620,12 +657,16 @@ public partial interface IAbsoluteDirectoryPath
                 if (entryInfo is DirectoryInfo)
                 {
                     string resultPath = $"{PathDisplay}{relativePath}{PathFormat.SeparatorAsString}";
-                    yield return (TEntry)(object)new IAbsoluteDirectoryPath.Impl(resultPath, RootLength, PathFormat, PathValidity.Unknown);
+                    yield return (TEntry)(object)new IAbsoluteDirectoryPath.Impl(resultPath, RootLength, PathFormat, PathValidity.Unknown) {
+                        KnownParentDirectory = GetParentForChild(relativePath),
+                    };
                 }
                 else if (entryInfo is FileInfo)
                 {
                     string resultPath = $"{PathDisplay}{relativePath}";
-                    yield return (TEntry)(object)new IAbsoluteFilePath.Impl(resultPath, RootLength, PathFormat, PathValidity.Unknown);
+                    yield return (TEntry)(object)new IAbsoluteFilePath.Impl(resultPath, RootLength, PathFormat, PathValidity.Unknown) {
+                        KnownParentDirectory = GetParentForChild(relativePath),
+                    };
                 }
             }
         }
@@ -747,6 +788,19 @@ public partial interface IAbsoluteDirectoryPath
 
             // searchLocation descends into a branch that diverges from this dir; no shared ancestry to collapse.
             return ([], nav + searchLocation.PathDisplay[remainingSegsStart..]);
+        }
+
+        /// <summary>
+        /// Gets this directory if an enumerated entry's path relative to it is a single name, so that this directory is the entry's parent, or <see
+        /// langword="null"/> if the entry is deeper, as in a recursive search, so that the entry works out its parent when asked.
+        /// </summary>
+        private Impl? GetParentForChild(ReadOnlySpan<char> relativePath)
+        {
+            // Windows also accepts the alternate separator, so an entry that contains it is not treated as a child either.
+            if (relativePath.Length is 0 || relativePath.Contains(PathFormat.Separator) || (PathFormat == PathFormat.Windows && relativePath.Contains('/')))
+                return null;
+
+            return this;
         }
 
         private static IEnumerable<string> GetDirNamesFromLeafToRoot(Impl path)

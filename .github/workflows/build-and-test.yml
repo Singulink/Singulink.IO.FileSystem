@@ -12,13 +12,11 @@ jobs:
     runs-on: windows-latest
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Setup .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v6
       with:
-        dotnet-version: |
-          8.0.x
-          9.0.x
+        dotnet-version: 10.0.x
     - name: Clean
       run: dotnet clean --configuration Debug && dotnet nuget locals all --clear
     - name: Install dependencies
@@ -33,13 +31,11 @@ jobs:
     runs-on: windows-latest
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Setup .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v6
       with:
-        dotnet-version: |
-          8.0.x
-          9.0.x
+        dotnet-version: 10.0.x
     - name: Clean
       run: dotnet clean --configuration Release && dotnet nuget locals all --clear
     - name: Install dependencies
@@ -54,13 +50,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Setup .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v6
       with:
-        dotnet-version: |
-          8.0.x
-          9.0.x
+        dotnet-version: 10.0.x
     - name: Clean
       run: dotnet clean --configuration Debug /p:EnableWindowsTargeting=true && dotnet nuget locals all --clear
     - name: Install dependencies
@@ -75,13 +69,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Setup .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v6
       with:
-        dotnet-version: |
-          8.0.x
-          9.0.x
+        dotnet-version: 10.0.x
     - name: Clean
       run: dotnet clean --configuration Release /p:EnableWindowsTargeting=true && dotnet nuget locals all --clear
     - name: Install dependencies
@@ -96,13 +88,11 @@ jobs:
     runs-on: macos-latest
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Setup .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v6
       with:
-        dotnet-version: |
-          8.0.x
-          9.0.x
+        dotnet-version: 10.0.x
     - name: Clean
       run: dotnet clean --configuration Debug /p:EnableWindowsTargeting=true && dotnet nuget locals all --clear
     - name: Install dependencies
@@ -117,13 +107,11 @@ jobs:
     runs-on: macos-latest
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Setup .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v6
       with:
-        dotnet-version: |
-          8.0.x
-          9.0.x
+        dotnet-version: 10.0.x
     - name: Clean
       run: dotnet clean --configuration Release /p:EnableWindowsTargeting=true && dotnet nuget locals all --clear
     - name: Install dependencies

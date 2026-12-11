@@ -2,7 +2,7 @@
   "metadata": [
     {
       "properties": {
-        "TargetFramework": "net9.0"
+        "TargetFramework": "net10.0"
       },
       "src": [
         {

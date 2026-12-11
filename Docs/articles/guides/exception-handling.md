@@ -1,17 +1,21 @@
 <div class="article">
 
-# Exception Handling
+# Handling Errors
 
-The library is designed to make exception handling boringly predictable: parsing throws <xref:System.ArgumentException>, file system operations throw <xref:System.IO.IOException>, and nothing else needs to be accounted for. That separation lets you write tidy `try`/`catch` blocks without resorting to `catch (Exception)` to corral the mix of unrelated exception types `System.IO` would otherwise throw.
+The library keeps exception handling predictable: parsing throws <xref:System.ArgumentException>, and file system operations throw <xref:System.IO.IOException>. That separation lets you write tidy `try`/`catch` blocks. You never need `catch (Exception)` to round up the mix of unrelated exception types that `System.IO` throws.
 
-### The Two Exception Families
+### Two Exception Families
 
-- **Parsing throws <xref:System.ArgumentException>** (and subtypes). Every input-validation error during path construction comes from this family.
-- **I/O throws <xref:System.IO.IOException>** (and subtypes). Every error from a file system operation comes from this family, including permission errors, which are surfaced as <xref:Singulink.IO.UnauthorizedIOAccessException> (a subclass of <xref:System.IO.IOException>).
+| Where | Throws | Includes |
+|---|---|---|
+| Parsing and building paths | <xref:System.ArgumentException> and its subtypes | Every input-validation error during path construction |
+| File system operations | <xref:System.IO.IOException> and its subtypes | Permission errors, as <xref:Singulink.IO.UnauthorizedIOAccessException> |
+
+A few other exceptions mean a mistake in the code, such as I/O on a path in another platform's format, rather than a failure to handle. [Mistakes in the Code](#mistakes-in-the-code) lists them.
 
 ## Parse-Time Errors
 
-<xref:System.ArgumentException> (or <xref:System.ArgumentNullException> / <xref:System.ArgumentOutOfRangeException> for null or invalid arguments) is the only exception family thrown by parsing and path-manipulation methods. Catch it where you accept untrusted input:
+Parsing and path-manipulation methods throw <xref:System.ArgumentException>, or <xref:System.ArgumentNullException> / <xref:System.ArgumentOutOfRangeException> for null or invalid arguments. Catch it where you accept untrusted input:
 
 ```csharp
 IFilePath file;
@@ -45,7 +49,7 @@ if (!FilePath.TryParse(userInput, out IFilePath? file))
 
 ## I/O-Time Errors
 
-Every method that touches the file system throws only <xref:System.IO.IOException> and its subtypes, across both Windows and Unix. The full set you can encounter:
+When a method that touches the file system fails, it throws <xref:System.IO.IOException> or one of its subtypes, on both Windows and Unix:
 
 | Exception | Typical cause |
 |-----------|---------------|
@@ -53,6 +57,7 @@ Every method that touches the file system throws only <xref:System.IO.IOExceptio
 | <xref:System.IO.DirectoryNotFoundException> | A directory expected to exist is missing. |
 | <xref:System.IO.PathTooLongException> | The fully-qualified path exceeds the OS limit. |
 | <xref:Singulink.IO.UnauthorizedIOAccessException> | The OS denied access. |
+| <xref:Singulink.IO.FileDeletePendingException> | Windows only: the file was deleted and stays until the handles that are open on it are closed. |
 | <xref:System.IO.IOException> | Anything else (file in use, disk full, network failure, etc.). |
 
 A single base-type catch handles all of them:
@@ -69,6 +74,17 @@ catch (IOException ex)
     return null;
 }
 ```
+
+#### Moving Without Exceptions
+
+Some code claims files, or changes their state, by moving, creating or deleting them. For that code, not finding a file is a routine outcome. <xref:Singulink.IO.IAbsoluteFilePath.TryMoveToExclusive*?displayProperty=nameWithType>, <xref:Singulink.IO.IAbsoluteDirectoryPath.TryMoveToExclusive*?displayProperty=nameWithType>, <xref:Singulink.IO.IAbsoluteFilePath.TryCreateNew*?displayProperty=nameWithType> and <xref:Singulink.IO.IAbsoluteFilePath.TryDelete*?displayProperty=nameWithType> return a result for such outcomes instead of throwing:
+
+```csharp
+if (job.TryMoveToExclusive(claimedJob).Status is FileMoveStatus.SourceNotFound)
+    return;   // another worker has it
+```
+
+Other failures, such as denied access, still throw. See [Claiming Files and Directories](exclusive-moves.md), and [Move, Create and Delete Results](../reference/operation-results.md) for every status.
 
 ## UnauthorizedIOAccessException
 
@@ -97,7 +113,7 @@ catch (IOException)                    { /* something else went wrong */ }
 
 ## Search-Time Errors
 
-Enumeration is lazy. Exceptions can be thrown during the iteration of a `foreach`, not just from the call that produced the enumerable. Catch around the iteration site:
+Enumeration is lazy. An exception can come from any step of a `foreach` loop, not just from the call that produced the enumerable. Put the `try` around the whole loop:
 
 ```csharp
 try
@@ -112,6 +128,19 @@ catch (UnauthorizedIOAccessException ex)
 ```
 
 The behavior on inaccessible directories is configurable. See [Searching and Enumeration](searching-and-enumeration.md#inaccessible-directories) and <xref:Singulink.IO.InaccessibleSearchBehavior>.
+
+## Mistakes in the Code
+
+These exceptions say that the code asked for something it cannot have. They are not failures to catch and handle, but bugs to fix:
+
+| Exception | Thrown when |
+|---|---|
+| <xref:System.InvalidOperationException> | I/O on a path whose format is not the current platform's, such as a Windows path on Unix. When such a path is passed as an argument, the method throws <xref:System.ArgumentException> instead. See [Format Restrictions on I/O](path-formats.md#format-restrictions-on-io). |
+| <xref:System.InvalidOperationException> | <xref:Singulink.IO.DirectoryPath.GetAppBase*?displayProperty=nameWithType> when the app has no base directory, and <xref:Singulink.IO.FilePath.GetAssemblyLocation*?displayProperty=nameWithType> or <xref:Singulink.IO.DirectoryPath.GetAssemblyLocation*?displayProperty=nameWithType> when the assembly has no location, as in a single-file app. See [Special Locations](special-locations.md). |
+| <xref:System.ArgumentException>, <xref:System.ArgumentNullException>, <xref:System.ArgumentOutOfRangeException> | An invalid argument to an I/O method, such as a `null` handle or an undefined enum value. |
+| <xref:System.ObjectDisposedException> | A closed handle passed to <xref:Singulink.IO.FilePath.FlushToDisk(Microsoft.Win32.SafeHandles.SafeFileHandle)?displayProperty=nameWithType>. |
+
+When a converter reads an invalid path string, it throws the exception that its caller expects: a <xref:System.FormatException> from the type converters, a <xref:System.Text.Json.JsonException> from JSON, and an <xref:System.InvalidOperationException> from the configuration binder. See [Paths in Configuration and JSON](type-converters.md).
 
 ## Putting It Together
 
@@ -129,7 +158,7 @@ catch (ArgumentException ex)
     return Result.Invalid(ex.Message);
 }
 
-// Phase 2: do I/O. Only IOException family is possible here.
+// Phase 2: do I/O. Only the IOException family is possible here, for a path in the current format.
 try
 {
     using FileStream s = file.OpenStream(FileMode.Open, FileAccess.Read, FileShare.Read);
@@ -145,7 +174,7 @@ catch (IOException ex)                    { return Result.Error(ex.Message); }
 The operations behind these exceptions are covered in:
 
 - [Parsing Paths](parsing-paths.md): the throwing and non-throwing parse methods.
-- [Searching and Enumeration](searching-and-enumeration.md): search-time error handling and <xref:Singulink.IO.InaccessibleSearchBehavior>.
 - [Working with Files](file-operations.md) and [Working with Directories](directory-operations.md): the operations covered by the I/O-side catches.
+- [Claiming Files and Directories](exclusive-moves.md): the operations that return their outcomes.
 
 </div>

@@ -1,10 +1,11 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
+using Microsoft.Win32.SafeHandles;
 
 namespace Singulink.IO;
 
 /// <summary>
-/// Contains methods for parsing file paths and working with special files.
+/// Contains methods for parsing file paths, working with special files and flushing open file handles to disk.
 /// </summary>
 public static class FilePath
 {
@@ -281,6 +282,51 @@ public static class FilePath
 
         result = new IRelativeFilePath.Impl(finalPath, rootLength, format, PathValidity.FromParse(format, options));
         return true;
+    }
+
+    #endregion
+
+    #region Handles
+
+    /// <summary>
+    /// Flushes the data and metadata of the file that an open handle refers to onto the disk, so that they survive a power loss or an operating system
+    /// crash. Every failure of the flush throws.
+    /// </summary>
+    /// <param name="handle">An open handle to the file, such as one from <see cref="IAbsoluteFilePath.OpenHandle"/>.</param>
+    /// <remarks>
+    /// <para>
+    /// Use this method in place of <see cref="RandomAccess.FlushToDisk(SafeFileHandle)"/>, which returns normally for some flushes that were not made. On
+    /// Unix it ignores the errors <c>EROFS</c>, <c>EINVAL</c> and <c>ENOTSUP</c> from <c>fsync</c>: ext4 fails <c>fsync</c> with <c>EROFS</c> once it has
+    /// aborted its journal after an error and made the volume read-only, and the data that was written and not yet flushed is then lost although the
+    /// flush reported success. On Windows it ignores the access denied error of a handle without write access, through which nothing is flushed. This
+    /// method calls the operating system itself and throws for every error it reports: <c>FlushFileBuffers</c> on Windows, and <c>fsync</c> on Unix. On
+    /// Apple platforms it first tries <c>F_FULLFSYNC</c>, which also flushes the drive's write cache, and calls <c>fsync</c> if that fails.</para>
+    /// <para>
+    /// The handle must have write access on Windows, where a file is only flushed through a handle that can write to it; a handle without it throws <see
+    /// cref="UnauthorizedIOAccessException"/>. Only data that the operating system has already been given is flushed: what is in the buffer of a <see
+    /// cref="FileStream"/> is not. The name of the file is an entry of its directory and is not part of the file; see <see
+    /// cref="IAbsoluteFilePath.FlushToDisk(bool)"/>.</para>
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="handle"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="handle"/> is invalid.</exception>
+    /// <exception cref="ObjectDisposedException"><paramref name="handle"/> is closed.</exception>
+    /// <exception cref="UnauthorizedIOAccessException">The flush was denied, for example because the handle has no write access (Windows).</exception>
+    /// <exception cref="IOException">The flush failed.</exception>
+    public static void FlushToDisk(SafeFileHandle handle) => FlushToDisk(handle, null);
+
+    internal static void FlushToDisk(SafeFileHandle handle, IAbsoluteFilePath.Impl? file)
+    {
+        ArgumentNullException.ThrowIfNull(handle);
+
+        if (handle.IsInvalid)
+            throw new ArgumentException("The handle is invalid.", nameof(handle));
+
+        ObjectDisposedException.ThrowIf(handle.IsClosed, handle);
+
+        if (OperatingSystem.IsWindows())
+            Interop.Windows.FlushFile(handle, file);
+        else
+            Interop.Unix.FlushFile(handle, file);
     }
 
     #endregion

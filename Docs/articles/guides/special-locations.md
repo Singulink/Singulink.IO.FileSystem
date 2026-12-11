@@ -5,7 +5,7 @@
 Most applications need to resolve a handful of well-known paths: the application base, the current working directory, the temp folder, OS-defined special folders (Documents, AppData, etc.) and the location of a loaded assembly. The library exposes these as static helpers on <xref:Singulink.IO.DirectoryPath> and <xref:Singulink.IO.FilePath> that return strongly-typed, ready-to-use absolute paths.
 
 > [!NOTE]
-> Every special-location helper parses the underlying OS string with <xref:Singulink.IO.PathOptions.None?displayProperty=nameWithType> so that whatever the operating system returns is accepted verbatim, even if it contains characters or names that would be rejected with <xref:Singulink.IO.PathOptions.NoUnfriendlyNames?displayProperty=nameWithType>.
+> Every special-location helper parses the underlying OS string with <xref:Singulink.IO.PathOptions.None?displayProperty=nameWithType>. It accepts whatever the operating system returns verbatim, even characters or names that <xref:Singulink.IO.PathOptions.NoUnfriendlyNames?displayProperty=nameWithType> would reject.
 
 ## Application Base
 
@@ -73,7 +73,7 @@ IAbsoluteDirectoryPath profileDir = appData.CombineDirectory("MyApp");
 profileDir.Create();
 ```
 
-Some special folders may not be defined on every platform; in that case the underlying API returns an empty string and the helper throws <xref:System.ArgumentException>.
+Some special folders may not be defined on every platform. For such a folder, the underlying API returns an empty string and the helper throws <xref:System.ArgumentException>.
 
 ## Assembly Locations
 
@@ -89,16 +89,7 @@ IAbsoluteDirectoryPath thisDir = DirectoryPath.GetAssemblyLocation(typeof(MyType
 
 ## Mounting Points
 
-<xref:Singulink.IO.DirectoryPath.GetMountingPoints*?displayProperty=nameWithType> returns the file system roots (drives on Windows, mount points on Unix):
-
-```csharp
-foreach (IAbsoluteDirectoryPath mount in DirectoryPath.GetMountingPoints())
-{
-    Console.WriteLine($"{mount.PathDisplay}  {mount.DriveType}  {mount.AvailableFreeSpace:N0} bytes free");
-}
-```
-
-See [Drive and Disk Information](drive-and-disk-info.md) for the full set of disk-space members available on every absolute directory.
+<xref:Singulink.IO.DirectoryPath.GetMountingPoints*?displayProperty=nameWithType> returns the file system roots: drives on Windows, mount points on Unix. [Drive and Disk Information](drive-and-disk-info.md#mounting-points) describes it, together with the disk-space members that every absolute directory has.
 
 ## Next Steps
 

@@ -139,6 +139,26 @@ public abstract partial class PathFormat
     }
 
     /// <summary>
+    /// Determines whether the given name is a valid single file or directory name for this path format.
+    /// </summary>
+    /// <param name="name">The name to check.</param>
+    /// <param name="options">The options the name is checked with.</param>
+    /// <remarks>
+    /// <para>
+    /// The name is valid if it is not empty, has no character that this path format reads as a separator, is not <c>.</c> or <c>..</c> (with any options),
+    /// and passes the checks that parsing applies to each entry name of a path with <paramref name="options"/>.</para>
+    /// <para>
+    /// If the name is valid, combining a directory path of this format with it and the same options, with <see
+    /// cref="IDirectoryPath.CombineFile(ReadOnlySpan{char}, PathOptions)"/> or <see cref="IDirectoryPath.CombineDirectory(ReadOnlySpan{char}, PathOptions)"/>,
+    /// gives a direct child of that directory whose <see cref="IPath.Name"/> is exactly <paramref name="name"/>. If it is not valid, the combination fails
+    /// or gives something else.</para>
+    /// </remarks>
+    public bool IsValidEntryName(ReadOnlySpan<char> name, PathOptions options = PathOptions.NoUnfriendlyNames)
+    {
+        return name is not "." and not ".." && CheckEntryName(name, options, allowWildcards: false, collect: false, out _, wantsError: false) is 0;
+    }
+
+    /// <summary>
     /// Gets the name of the path format.
     /// </summary>
     public abstract override string ToString();
@@ -640,6 +660,21 @@ public abstract partial class PathFormat
         // Include the trailing separator in the parent directory path. For paths whose last separator is the root separator,
         // returning rootLength bytes (which already includes the separator) yields the root directory.
         return path[..Math.Max(lastSeparatorIndex + 1, rootLength)];
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether a relative path is a single entry name: a file name, or a directory name with its trailing separator. Appending it
+    /// to a directory path makes a path whose parent directory is that directory. Navigation segments are not entry names.
+    /// </summary>
+    internal bool IsSingleEntry(ReadOnlySpan<char> relativePath)
+    {
+        int separatorIndex = relativePath.IndexOf(Separator);
+
+        if (separatorIndex >= 0 && separatorIndex != relativePath.Length - 1)
+            return false;
+
+        var name = separatorIndex < 0 ? relativePath : relativePath[..separatorIndex];
+        return name.Length > 0 && name is not "." and not "..";
     }
 
     internal StringOrSpan GetEntryName(StringOrSpan path, int rootLength)

@@ -2,11 +2,11 @@
 
 # Parsing Paths
 
-Every path in this library starts as a string that you parse into a strongly-typed object. Parsing happens through one of two static gateway classes, <xref:Singulink.IO.FilePath> and <xref:Singulink.IO.DirectoryPath>, and is the only place where path strings are validated. After parsing, no method ever silently rewrites or "fixes" a path.
+Every path in this library starts as a string that you parse into a strongly-typed object. You parse through one of two static gateway classes, <xref:Singulink.IO.FilePath> and <xref:Singulink.IO.DirectoryPath>. Parsing is the only step that validates a path string, and after it no method ever silently rewrites or "fixes" a path.
 
-## The Parse Methods
+## Parse Methods
 
-Each of <xref:Singulink.IO.FilePath> and <xref:Singulink.IO.DirectoryPath> exposes three parse methods. Pick the one that matches what you statically know about the input. All of them throw <xref:System.ArgumentException> when the input is invalid, and each has a non-throwing counterpart covered in [Parsing Without Exceptions](#parsing-without-exceptions) below.
+<xref:Singulink.IO.FilePath> and <xref:Singulink.IO.DirectoryPath> each expose three parse methods. Pick the one that matches what you statically know about the input. All of them throw <xref:System.ArgumentException> when the input is invalid, and each has a non-throwing counterpart covered in [Parsing Without Exceptions](#parsing-without-exceptions) below.
 
 #### Parse: Auto Detect
 
@@ -33,7 +33,7 @@ IAbsoluteFilePath logFile = FilePath.ParseAbsolute(@"C:\Logs\app.log");
 IAbsoluteDirectoryPath docs = DirectoryPath.ParseAbsolute("/var/data");
 ```
 
-If the input is not actually absolute, an <xref:System.ArgumentException> is thrown.
+If the input is not absolute, the method throws an <xref:System.ArgumentException>.
 
 #### ParseRelative
 
@@ -44,7 +44,7 @@ IRelativeFilePath relFile = FilePath.ParseRelative("config/app.json");
 IRelativeDirectoryPath relDir = DirectoryPath.ParseRelative("../shared");
 ```
 
-If the input is absolute, an <xref:System.ArgumentException> is thrown.
+If the input is absolute, the method throws an <xref:System.ArgumentException>.
 
 > [!TIP]
 > Prefer <xref:Singulink.IO.FilePath.ParseAbsolute*?displayProperty=nameWithType> / <xref:Singulink.IO.FilePath.ParseRelative*?displayProperty=nameWithType> over <xref:Singulink.IO.FilePath.Parse*?displayProperty=nameWithType> whenever you know the expected kind. The static return type makes the rest of your code simpler and catches mismatches at parse time.
@@ -75,7 +75,7 @@ else
 }
 ```
 
-The parsed path is returned through the `out` parameter, which is `null` whenever the method returns `false`. The parameter is annotated so that the compiler treats it as non-null after a successful call, so no null-forgiving operator is needed inside the `if` block.
+The method returns the parsed path through the `out` parameter, which is `null` whenever the method returns `false`. The parameter's annotation tells the compiler that it is non-null after a successful call, so you need no null-forgiving operator inside the `if` block.
 
 The return types mirror the throwing methods, so the auto-detecting variants still pair naturally with pattern matching:
 
@@ -84,10 +84,10 @@ if (DirectoryPath.TryParse(userInput, out IDirectoryPath? dir) && dir is IAbsolu
     absoluteDir.Create();
 ```
 
-Both families run the same parsing code. A string is accepted by a `Try` method exactly when the matching throwing method accepts it, and the two produce equal paths.
+Both families run the same parsing code. A `Try` method accepts a string exactly when the matching throwing method accepts it, and the two produce equal paths.
 
 > [!NOTE]
-> The `Try` methods report only success or failure. When you need to tell a user *why* a path was rejected, call the throwing method and show the <xref:System.Exception.Message?displayProperty=nameWithType> of the <xref:System.ArgumentException>, which names the exact rule that failed. See [Exception Handling](exception-handling.md#parse-time-errors).
+> The `Try` methods report only success or failure. When you need to tell a user *why* a path was rejected, call the throwing method and show the <xref:System.Exception.Message?displayProperty=nameWithType> of the <xref:System.ArgumentException>, which names the exact rule that failed. See [Handling Errors](exception-handling.md#parse-time-errors).
 
 ## Format and Options
 
@@ -120,52 +120,30 @@ var unixPath = FilePath.ParseRelative("home/user/notes.txt", PathFormat.Unix);
 var portable = FilePath.ParseRelative("data/users.json", PathFormat.Universal);
 ```
 
-See [Path Formats](path-formats.md) for the full story.
+See [Windows, Unix and Portable Paths](path-formats.md) for the full story.
 
 #### Options: How Strict to Be
 
 The default is <xref:Singulink.IO.PathOptions.NoUnfriendlyNames?displayProperty=nameWithType>, which rejects paths likely to cause trouble (trailing dots, leading/trailing spaces, reserved device names, control characters). Use <xref:Singulink.IO.PathOptions.None?displayProperty=nameWithType> to accept any technically valid path, for example when re-opening a path the user just selected in an OS file dialog.
 
-See [PathOptions](path-options.md) for every flag and when each one is appropriate.
+See [Choosing Path Options](path-options.md) for every flag and when each one is appropriate.
 
 ## What Parsing Validates
 
-Parsing performs **all** of the following before returning a path:
+Parsing normalizes the string and checks it in one step, so a path object is always valid:
 
-- Separator normalization (e.g. forward slashes are converted to backslashes for the Windows format).
-- Resolution of `.` and `..` segments where possible.
-- Rejection of any path that navigates past the root (e.g. `C:\foo\..\..\bar` is an error).
-- Rejection of empty segments (e.g. `a//b`) unless <xref:Singulink.IO.PathOptions.AllowEmptyDirectories?displayProperty=nameWithType> is set.
-- Rejection of invalid characters for the format.
-- Rejection of "unfriendly" patterns when <xref:Singulink.IO.PathOptions.NoUnfriendlyNames?displayProperty=nameWithType> is in effect.
+```csharp
+DirectoryPath.ParseRelative("a/b/../c", PathFormat.Universal);   // "a/c/": . and .. resolved
+FilePath.ParseAbsolute("C:/data/file.txt", PathFormat.Windows);  // "C:\data\file.txt": separators normalized
+DirectoryPath.ParseRelative("a//b");                             // ArgumentException: empty directory
+FilePath.ParseAbsolute(@"C:\Logs\");                             // ArgumentException: a directory path, no file name
+DirectoryPath.ParseAbsolute(@"C:\Logs");                         // "C:\Logs\": a directory with or without the separator
+```
 
 > [!IMPORTANT]
-> Parsing **never** alters named segments. If a path entry contains a trailing space, leading space or trailing dot, it is either rejected (per <xref:Singulink.IO.PathOptions>) or preserved exactly. This eliminates an entire class of bugs where the same path string appears to point at different entries depending on which API touched it last.
+> Parsing **never** alters named segments. A path entry with a trailing space, leading space or trailing dot is either rejected (per <xref:Singulink.IO.PathOptions>) or preserved exactly. This eliminates an entire class of bugs where the same path string appears to point at different entries depending on which API touched it last.
 
-## File and Directory Specifics
-
-<xref:Singulink.IO.FilePath> parsing additionally rejects any string that cannot name a file:
-
-- Empty path strings.
-- Paths that end with a separator (e.g. `C:\Logs\` is a directory path, not a file).
-- Paths that end with a `.` or `..` segment, which can only refer to a directory.
-- Paths that resolve to just a root with no file name.
-
-```csharp
-FilePath.ParseAbsolute(@"C:\Logs\");        // ArgumentException: no file name
-FilePath.ParseRelative("");                 // ArgumentException: no file name
-FilePath.ParseRelative("logs/..");          // ArgumentException: no file name
-```
-
-<xref:Singulink.IO.DirectoryPath> parsing accepts a directory written with or without a trailing separator. Both forms produce the same path, and its <xref:Singulink.IO.IPath.PathDisplay?displayProperty=nameWithType> always ends with the separator:
-
-```csharp
-var a = DirectoryPath.ParseAbsolute(@"C:\Logs");
-var b = DirectoryPath.ParseAbsolute(@"C:\Logs\");
-
-a.Equals(b);     // true
-a.PathDisplay;   // "C:\Logs\"
-```
+[Path Rules](../reference/path-rules.md) lists every normalization step and what file and directory parsing each reject.
 
 ## Past-Root Navigation
 
@@ -189,28 +167,19 @@ var copy = FilePath.ParseAbsolute(original.PathDisplay);
 copy.Equals(original);   // true
 ```
 
-<xref:Singulink.IO.IAbsolutePath.PathExport> is the only string form safe to hand to non-library APIs (such as the <xref:System.IO.FileStream> constructor). See [Path Formats](path-formats.md#three-string-forms).
+<xref:Singulink.IO.IAbsolutePath.PathExport> is the only string form safe to hand to non-library APIs (such as the <xref:System.IO.FileStream> constructor). See [Windows, Unix and Portable Paths](path-formats.md#three-string-forms).
 
-## Converting From FileInfo / DirectoryInfo
+## From FileInfo and DirectoryInfo
 
-Use the <xref:Singulink.IO.SystemExtensions> extension methods to bridge from existing `System.IO` code:
-
-```csharp
-DirectoryInfo di = new(@"C:\temp ");      // System.IO trims the trailing space silently!
-IAbsoluteDirectoryPath path = di.ToPath(); // Re-parses the (already-trimmed) FullName
-```
-
-> [!NOTE]
-> <xref:Singulink.IO.SystemExtensions.ToPath*?displayProperty=nameWithType> parses <xref:System.IO.FileSystemInfo.FullName?displayProperty=nameWithType>, which `System.IO` may have already mutated (trimming trailing spaces and dots). The library cannot recover what `System.IO` discarded; pass strings directly to a parse method whenever the original characters matter.
+To turn a <xref:System.IO.FileInfo> or <xref:System.IO.DirectoryInfo> into a path, use <xref:Singulink.IO.SystemExtensions.ToPath*?displayProperty=nameWithType>. [Moving From System.IO](../system.io/interop-and-migration.md#fileinfo--directoryinfo--paths) shows it, and what `System.IO` may already have trimmed from the name.
 
 ## Next Steps
 
 These guides cover the topics that parsing touches on:
 
-- [PathOptions](path-options.md): fine-grained control over what counts as a valid path.
-- [Path Formats](path-formats.md): Windows vs Unix vs Universal.
-- [Path Types](path-types.md): what to do with the parsed result.
-- [Type Converters, JSON and Configuration Binding](type-converters.md): creating paths from strings through type converters, JSON serialization and configuration binding.
-- [Exception Handling](exception-handling.md): handling parse failures alongside I/O failures.
+- [Accepting Paths From Users](accepting-user-paths.md): parsing text that a user or a request supplies.
+- [Choosing Path Options](path-options.md): fine-grained control over what counts as a valid path.
+- [Windows, Unix and Portable Paths](path-formats.md): Windows vs Unix vs Universal.
+- [Paths in Configuration and JSON](type-converters.md): creating paths from strings through type converters, JSON serialization and configuration binding.
 
 </div>
