@@ -73,6 +73,11 @@ internal static partial class Interop
                     case WindowsNative.Errors.ACCESS_DENIED or WindowsNative.Errors.INVALID_PARAMETER when IsInside(destination, source):
                         throw Ex.DirMovedIntoItself(source, destination);
 
+                    // Some versions of Windows (Windows Server 2025) fail the rename as an invalid parameter where a file has the name of the directory
+                    // that the source was to be moved into. So that directory is looked at, and it is the result if it is not there.
+                    case WindowsNative.Errors.INVALID_PARAMETER when destination.ParentDirectory is { } parent && !IsExistingDirectory(parent):
+                        return DirectoryMoveStatus.DestinationParentNotFound;
+
                     case WindowsNative.Errors.ACCESS_DENIED:
                         int status = GetAddDirectoryToParentStatus(destination);
 

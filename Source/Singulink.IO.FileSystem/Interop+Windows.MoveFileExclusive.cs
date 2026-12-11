@@ -60,6 +60,11 @@ internal static partial class Interop
                         return FileMoveStatus.DestinationExists;
                     case WindowsNative.Errors.ACCESS_DENIED when overwrite && IsFileWithPendingDelete(destination):
                         return FileMoveStatus.DestinationDeletePending;
+
+                    // Some versions of Windows (Windows Server 2025) fail the rename as an invalid parameter where a file has the name of the directory
+                    // that the source was to be moved to. So that directory is looked at, and it is the result if it is not there.
+                    case WindowsNative.Errors.INVALID_PARAMETER when !IsExistingDirectory(destination.ParentDirectory):
+                        return FileMoveStatus.DestinationDirectoryNotFound;
                 }
             }
 
