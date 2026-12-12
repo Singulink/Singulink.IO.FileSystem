@@ -215,6 +215,95 @@ internal static class TestHelpers
     }
 
     /// <summary>
+    /// Gets a directory on another volume than <paramref name="dir"/>, for moves that cannot be renames, and marks the test inconclusive if there is
+    /// none here. Dispose of it to remove what it created.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// On Windows that is a new directory in the temporary directory if that is on another drive than <paramref name="dir"/> (as on the CI runners,
+    /// where the checkout is on D: and the temporary directory on C:), and otherwise one in the same temporary directory reached through the
+    /// administrative share of its drive on this computer (<c>\\localhost\C$\...</c>), which is another device for a rename. On Linux it is a new
+    /// directory in <c>/dev/shm</c>, a tmpfs.</para>
+    /// <para>
+    /// On macOS it is <c>/System/Volumes/VM</c>, another APFS volume in the container of the system, which is there on every Mac and which only root
+    /// may write to, so nothing can be created in it (<see cref="OtherVolume.IsWritable"/> is <see langword="false"/>) and a test that needs to
+    /// is inconclusive. A move into it fails with <c>EXDEV</c> before its permissions are checked. It is not used by a process that runs as root,
+    /// which could write to it.</para>
+    /// </remarks>
+    public static OtherVolume GetOtherVolume(IAbsoluteDirectoryPath dir, bool writable = true)
+    {
+        string name = $"_test_othervolume_{Guid.NewGuid():N}";
+        IAbsoluteDirectoryPath? found = null;
+
+        if (OperatingSystem.IsWindows())
+        {
+            var temp = DirectoryPath.GetTemp();
+
+            if (!temp.IsUnc && !dir.IsUnc && !string.Equals(temp.RootDirectory.PathExport, dir.RootDirectory.PathExport, StringComparison.OrdinalIgnoreCase))
+            {
+                found = temp;
+            }
+            else if (!temp.IsUnc && temp.PathDisplay is [var drive, ':', ..])
+            {
+                var share = DirectoryPath.ParseAbsolute($@"\\localhost\{drive}$\{temp.PathDisplay[3..]}", PathOptions.None);
+
+                if (Directory.Exists(share.PathExport))
+                    found = share;
+            }
+        }
+        else if (OperatingSystem.IsLinux())
+        {
+            var shm = DirectoryPath.ParseAbsolute("/dev/shm/");
+
+            if (shm.Exists && !dir.PathDisplay.StartsWith(shm.PathDisplay, StringComparison.Ordinal))
+                found = shm;
+        }
+        else if (OperatingSystem.IsMacOS() && !Environment.IsPrivilegedProcess && !writable)
+        {
+            var vm = DirectoryPath.ParseAbsolute("/System/Volumes/VM/");
+
+            if (vm.Exists)
+                return new OtherVolume(vm, isWritable: false);
+        }
+
+        if (found is null)
+            throw new AssertInconclusiveException($"No {(writable ? "writable " : "")}directory on another volume than '{dir.PathDisplay}' was found here.");
+
+        var created = found.CombineDirectory(name);
+        created.Create();
+
+        return new OtherVolume(created, isWritable: true);
+    }
+
+    /// <summary>
+    /// The number of times that <see cref="MeasureAllocations"/> calls what it measures.
+    /// </summary>
+    public const int MeasuredCalls = 60;
+
+    /// <summary>
+    /// Returns the number of bytes that the current thread allocates in 50 calls of the function, after the first calls, which are not counted: they
+    /// allocate the path strings that the paths cache, the buffers that the pool keeps, and whatever the runtime sets up once. The function returns
+    /// whether the operation returned what was expected, because checking that with an assertion allocates.
+    /// </summary>
+    public static long MeasureAllocations(Func<bool> operation)
+    {
+        bool expected = true;
+
+        for (int i = 0; i < MeasuredCalls - 50; i++)
+            expected &= operation();
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+
+        for (int i = 0; i < 50; i++)
+            expected &= operation();
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        expected.ShouldBeTrue();
+
+        return allocated;
+    }
+
+    /// <summary>
     /// Runs the function and gives its result, or returns <see langword="false"/> if it throws <see cref="ArgumentException"/>.
     /// </summary>
     public static bool TryGet<T>(Func<T> func, [MaybeNullWhen(false)] out T result)
@@ -257,5 +346,27 @@ internal static class TestHelpers
     private sealed class Restorer(Action restore) : IDisposable
     {
         public void Dispose() => restore();
+    }
+}
+
+/// <summary>
+/// A directory on another volume than the one the tests run in (see <see cref="TestHelpers.GetOtherVolume"/>).
+/// </summary>
+internal sealed class OtherVolume(IAbsoluteDirectoryPath directory, bool isWritable) : IDisposable
+{
+    /// <summary>
+    /// Gets the directory, which exists.
+    /// </summary>
+    public IAbsoluteDirectoryPath Directory { get; } = directory;
+
+    /// <summary>
+    /// Gets a value indicating whether the test created the directory and can create files and directories in it.
+    /// </summary>
+    public bool IsWritable { get; } = isWritable;
+
+    public void Dispose()
+    {
+        if (IsWritable)
+            Directory.Delete(recursive: true, ignoreNotFound: true);
     }
 }

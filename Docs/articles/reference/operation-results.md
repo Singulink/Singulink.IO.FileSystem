@@ -14,7 +14,7 @@ How the exclusive moves differ from <xref:Singulink.IO.IAbsoluteFilePath.MoveTo*
 
 | | Exclusive moves |
 |---|---|
-| Copying | Never. The destination must be on the same volume, and a destination on another volume throws <xref:System.IO.IOException>. |
+| Copying | Never. When the move could only be made by copying, such as to another volume, the `Try` methods return `RequiresCopy` and <xref:Singulink.IO.IAbsoluteFilePath.MoveToExclusive*> throws an <xref:System.IO.IOException>. See [Requires Copy](#requires-copy). |
 | Open handles on Windows | Handles that share deletion (<xref:System.IO.FileShare.Delete?displayProperty=nameWithType>), such as those of readers and of a writer appending to a file, do not block a file move and stay valid. |
 | Open handles on Unix | Never block the move. |
 | Symbolic links | A symbolic link to a directory is moved itself, not the directory that it points to. |
@@ -30,6 +30,20 @@ A file move with `overwrite: false`, and every directory move, refuse an existin
 
 A directory move never replaces a destination that it finds there, and never merges anything into it, whatever it is. A plain rename on Unix replaces an empty directory. On the platforms that check before the rename, the rename itself still refuses a file or a directory that is not empty, even one that appears after the check.
 
+#### Requires Copy
+
+The exclusive moves never copy: they only rename. When the move could only be made by copying, <xref:Singulink.IO.IAbsoluteFilePath.TryMoveToExclusive*?displayProperty=nameWithType> returns <xref:Singulink.IO.FileMoveStatus.RequiresCopy>, <xref:Singulink.IO.IAbsoluteDirectoryPath.TryMoveToExclusive*?displayProperty=nameWithType> returns <xref:Singulink.IO.DirectoryMoveStatus.RequiresCopy>, and <xref:Singulink.IO.IAbsoluteFilePath.MoveToExclusive*> throws an <xref:System.IO.IOException>. A destination on another volume is the usual reason, since the system can rename only within a volume. The file or directory stays where it was, nothing is created at the destination, and the directory it was to be moved into exists. Whether something exists at the destination is not known, except on macOS for a directory move and for a file move with `overwrite: false`: there, an existing destination gives `DestinationExists` instead. Trying again gives the same status until the paths or the mounts change.
+
+The other reasons include some on the same volume:
+
+| Platform | Other reasons |
+|---|---|
+| Windows | A volume mounted in a folder, a junction or symbolic link in the path that leads to another volume, and a move between a local path and a network (UNC) path or between different shares, even when both lead to the same volume (such as from `C:\a` to `\\localhost\C$\b`). |
+| Linux | Another mount of the same file system, such as a bind mount. On an overlay file system, as containers use, a directory that comes from a lower layer (for a container, its image), even when it is renamed within its own parent directory, unless `redirect_dir` is turned on for the overlay. |
+| macOS | Another APFS volume in the same container. |
+
+It is not given for a `subst` drive on Windows, which is on the volume of its folder, or for paths through the firmlinks that join the system and data volumes on macOS, such as `/Users`.
+
 ## File Moves
 
 <xref:Singulink.IO.IAbsoluteFilePath.TryMoveToExclusive*> returns a <xref:Singulink.IO.FileMoveResult> whose <xref:Singulink.IO.FileMoveResult.Status> is one of these:
@@ -38,11 +52,12 @@ A directory move never replaces a destination that it finds there, and never mer
 |--------|---------|
 | <xref:Singulink.IO.FileMoveStatus.Moved> | The file was moved. |
 | <xref:Singulink.IO.FileMoveStatus.SourceNotFound> | The file does not exist, and its parent directory does. This is what a party that loses gets once the file has been moved. |
-| <xref:Singulink.IO.FileMoveStatus.SourceDirectoryNotFound> | The file's parent directory does not exist, which includes a volume that is not there. Whether the file exists is not known. |
+| <xref:Singulink.IO.FileMoveStatus.SourceDirectoryNotFound> | The file's parent directory does not exist, which includes a volume that is not there and, on Windows, a directory whose deletion is pending. Whether the file exists is not known. |
 | <xref:Singulink.IO.FileMoveStatus.SourceInUse> | Windows only. The file exists, and another party has a handle open on it that does not share deletion, which is the case while another party is moving it. Trying again moves the file once that handle is closed. |
 | <xref:Singulink.IO.FileMoveStatus.SourceDeletePending> | Windows only. The file was deleted and stays until the handles that are open on it are closed. It cannot be moved any more, its deletion completes by itself, and a later attempt returns <xref:Singulink.IO.FileMoveStatus.SourceNotFound>. |
-| <xref:Singulink.IO.FileMoveStatus.DestinationDirectoryNotFound> | The file exists, and the directory it was to be moved into does not. |
+| <xref:Singulink.IO.FileMoveStatus.DestinationDirectoryNotFound> | The file exists, and the directory it was to be moved into does not, which includes, on Windows, a directory whose deletion is pending. |
 | <xref:Singulink.IO.FileMoveStatus.DestinationExists> | The file exists, and so does a file or directory at the destination, with `overwrite: false`. |
+| <xref:Singulink.IO.FileMoveStatus.RequiresCopy> | The move could only be made by copying the file, usually because the destination is on another volume. The file exists, and so does the directory it was to be moved into. Whether something exists at the destination is not known. See [Requires Copy](#requires-copy). |
 | <xref:Singulink.IO.FileMoveStatus.DestinationDeletePending> | Windows only, with `overwrite: true`. The file exists, and the file at the destination was deleted and stays until the handles that are open on it are closed. It cannot be replaced until then, its deletion completes by itself, and a later attempt moves the file. |
 
 If more than one of these is the case, a status about the file takes priority over a status about the destination.
@@ -52,7 +67,7 @@ Every other failure throws:
 | Exception | When |
 |---|---|
 | <xref:Singulink.IO.UnauthorizedIOAccessException> | Access is denied. |
-| <xref:System.IO.IOException> | The destination is on another volume, the file's path points to a directory, or the destination is a directory that would have to be overwritten. |
+| <xref:System.IO.IOException> | The file's path points to a directory, or the destination is a directory that would have to be overwritten. |
 
 > [!IMPORTANT]
 > On Windows, <xref:Singulink.IO.FileMoveStatus.SourceInUse> does not say that another party moved the file: any handle that is open on it without sharing deletion causes it. A caller that tries again either moves the file or, when the status is <xref:Singulink.IO.FileMoveStatus.SourceNotFound>, has lost.
@@ -79,11 +94,12 @@ On Windows, any handle that is open on the file without sharing deletion causes 
 |--------|---------|
 | <xref:Singulink.IO.DirectoryMoveStatus.Moved> | The directory was moved, with everything in it. |
 | <xref:Singulink.IO.DirectoryMoveStatus.SourceNotFound> | The directory does not exist, and its parent directory does. This is what a party that loses gets once the directory has been moved. |
-| <xref:Singulink.IO.DirectoryMoveStatus.SourceParentNotFound> | The parent directory of the directory does not exist, which includes a volume that is not there. Whether the directory exists is not known. |
+| <xref:Singulink.IO.DirectoryMoveStatus.SourceParentNotFound> | The parent directory of the directory does not exist, which includes a volume that is not there and, on Windows, a directory whose deletion is pending. Whether the directory exists is not known. |
 | <xref:Singulink.IO.DirectoryMoveStatus.SourceInUse> | Windows only. The directory exists, and another party has a handle open on it that does not share deletion, or has a file or directory in it open, at any depth. Trying again moves the directory once those handles are closed. |
 | <xref:Singulink.IO.DirectoryMoveStatus.SourceDeletePending> | Windows only. The directory was deleted and stays until the handles that are open on it are closed. It cannot be moved any more, and its deletion completes by itself. |
-| <xref:Singulink.IO.DirectoryMoveStatus.DestinationParentNotFound> | The directory exists, and the directory it was to be moved into does not. |
+| <xref:Singulink.IO.DirectoryMoveStatus.DestinationParentNotFound> | The directory exists, and the directory it was to be moved into does not, which includes, on Windows, a directory whose deletion is pending. |
 | <xref:Singulink.IO.DirectoryMoveStatus.DestinationExists> | The directory exists, and so does a file, a symbolic link or a directory at the destination. |
+| <xref:Singulink.IO.DirectoryMoveStatus.RequiresCopy> | The move could only be made by copying the directory, usually because the destination is on another volume. The directory exists, and so does the directory it was to be moved into. Whether something exists at the destination is not known. See [Requires Copy](#requires-copy). |
 
 If more than one of these is the case, a status about the directory takes priority over a status about the destination. The names differ from those of <xref:Singulink.IO.FileMoveStatus> in one way: a missing directory other than the moved one is named as a parent, such as <xref:Singulink.IO.DirectoryMoveStatus.SourceParentNotFound> where a file move has <xref:Singulink.IO.FileMoveStatus.SourceDirectoryNotFound>. The reason is that "the source directory was not found" would read as the directory that was to be moved.
 
@@ -92,9 +108,7 @@ Every other failure throws:
 | Exception | When |
 |---|---|
 | <xref:Singulink.IO.UnauthorizedIOAccessException> | Access is denied. |
-| <xref:System.IO.IOException> | The destination is on another volume, the destination is in the directory itself, the directory is a root directory, or the path points to a file. |
-
-A destination on another volume throws rather than giving a status. The directory is never copied, so trying again changes nothing: it is a mistake in the paths.
+| <xref:System.IO.IOException> | The destination is in the directory itself, the directory is a root directory, or the path points to a file. |
 
 The move is not flushed to disk. The entry of the directory moves from one parent directory to another, so a caller that needs the move to survive a power loss flushes both of them afterwards (see [Flushing to Disk by Platform](flushing.md#directories)).
 
@@ -108,7 +122,7 @@ It returns a <xref:Singulink.IO.FileCreateResult> whose <xref:Singulink.IO.FileC
 |--------|---------|
 | <xref:Singulink.IO.FileCreateStatus.Created> | The file was not there and was created, empty. |
 | <xref:Singulink.IO.FileCreateStatus.AlreadyExists> | A file, a directory or a symbolic link exists at the path. A link is not followed: it has the name whether or not its target exists. What is there was not changed. |
-| <xref:Singulink.IO.FileCreateStatus.DirectoryNotFound> | The parent directory of the file does not exist, which includes a volume that is not there. The directory is not created. |
+| <xref:Singulink.IO.FileCreateStatus.DirectoryNotFound> | The parent directory of the file does not exist, which includes a volume that is not there and, on Windows, a directory whose deletion is pending. The directory is not created. |
 | <xref:Singulink.IO.FileCreateStatus.DeletePending> | Windows only. A file or directory with the name was deleted and stays, with its name, until the handles that are open on it are closed. Trying again creates the file once its deletion has completed, which it does by itself. |
 
 Every other failure throws as it does from <xref:Singulink.IO.IAbsoluteFilePath.OpenHandle*>, such as <xref:Singulink.IO.UnauthorizedIOAccessException> for a directory that the caller may not create files in.
@@ -123,7 +137,7 @@ The file is not flushed to disk: after a power loss or an operating system crash
 |--------|---------|
 | <xref:Singulink.IO.FileDeleteStatus.Deleted> | The file was there and was deleted. |
 | <xref:Singulink.IO.FileDeleteStatus.NotFound> | The file does not exist, and its parent directory does. |
-| <xref:Singulink.IO.FileDeleteStatus.DirectoryNotFound> | The file's parent directory does not exist, which includes a volume that is not there. Whether the file exists is not known. |
+| <xref:Singulink.IO.FileDeleteStatus.DirectoryNotFound> | The file's parent directory does not exist, which includes a volume that is not there and, on Windows, a directory whose deletion is pending. Whether the file exists is not known. |
 | <xref:Singulink.IO.FileDeleteStatus.InUse> | Windows only. The file exists, and another party has a handle open on it that does not share deletion. The file was not deleted, and trying again deletes it once that handle is closed. |
 | <xref:Singulink.IO.FileDeleteStatus.DeletePending> | Windows only. The file was already deleted and stays until the handles that are open on it are closed, when the deletion completes by itself. A caller that only wants the file gone is done. Until then the name cannot be used for a new file. |
 
@@ -155,6 +169,8 @@ The statuses name it:
 | Deleting a file that was already deleted | <xref:Singulink.IO.FileDeleteStatus.DeletePending> |
 
 The members that throw report such a file with a <xref:Singulink.IO.FileDeletePendingException> instead of access denied. They are <xref:Singulink.IO.IAbsoluteFilePath.MoveToExclusive*> and every other member that opens, flushes, copies, moves, replaces, deletes or sets attributes of a file. The exception is an <xref:System.IO.IOException> with the same <xref:System.Exception.HResult> as a sharing violation, so a caller that only catches <xref:System.IO.IOException> sees the same situation as a file in use. A caller that needs to tell a file whose deletion is pending from one that another handle merely keeps open catches <xref:Singulink.IO.FileDeletePendingException>.
+
+A directory is only deleted while it is empty, so nothing is in a directory whose deletion is pending, and a path in it is reported as one in a directory that is not there: the statuses above become the `DirectoryNotFound` and `ParentNotFound` statuses, the other members answer and throw as they do for a missing directory, `Exists` is `false`, and `State` is <xref:Singulink.IO.EntryState.ParentDoesNotExist>. The pending directory itself still gets the statuses above. There are two exceptions. <xref:Singulink.IO.IAbsoluteDirectoryPath.Create*> still throws <xref:Singulink.IO.UnauthorizedIOAccessException>, because it creates missing parent directories rather than reporting them. <xref:Singulink.IO.IAbsoluteDirectoryPath.MoveTo*> still throws the <xref:System.IO.IOException> for access denied that the runtime gives it, which does not say what was denied.
 
 ## How Windows Reports a Directory in Use
 

@@ -11,7 +11,8 @@ internal static partial class Interop
         /// <summary>
         /// Renames a directory as <see cref="TryMoveFileExclusive"/> renames a file: with a single system call, so that of several renames of the same
         /// directory only one can succeed, without ever copying it, and without replacing what is at the destination. Returns a result instead of
-        /// throwing where something was not found or the destination exists, and allocates nothing for those results.
+        /// throwing where something was not found, the destination exists or it is on another mount (<c>EXDEV</c>), and allocates nothing for those
+        /// results.
         /// </summary>
         /// <remarks>
         /// <para>
@@ -90,6 +91,16 @@ internal static partial class Interop
                     // supported. It is also what a dir gets that is moved to a dir that it is in, which exists as well.
                     if (errno is UnixNative.Errors.EEXIST || errno == UnixNative.Errors.ENOTEMPTY)
                         return DirectoryMoveStatus.DestinationExists;
+
+                    // Linux finds that the destination is on another mount before it looks for the dir, so the dir is looked up (see TryMoveFileExclusive).
+                    if (errno is UnixNative.Errors.EXDEV)
+                    {
+                        return GetSourceStatus(source, destination) switch {
+                            SourceStatus.DirectoryNotFound => DirectoryMoveStatus.SourceParentNotFound,
+                            SourceStatus.NotFound => DirectoryMoveStatus.SourceNotFound,
+                            _ => DirectoryMoveStatus.RequiresCopy,
+                        };
+                    }
 
                     // EINVAL is here for a directory that was removed during the rename on macOS. Nothing is returned for it but what is found below.
                     if (errno is not (UnixNative.Errors.ENOENT or UnixNative.Errors.ENOTDIR or UnixNative.Errors.EINVAL))

@@ -50,10 +50,12 @@ public readonly struct FileMoveResult
     /// cref="Exception.HResult"/> of a sharing violation.</item>
     /// <item><see cref="FileMoveStatus.DestinationDirectoryNotFound"/>: a <see cref="DirectoryNotFoundException"/> for the parent directory of the
     /// destination.</item>
-    /// <item><see cref="FileMoveStatus.DestinationExists"/>: the <see cref="IOException"/> of the rename that found the destination there, which is the
-    /// error that a file already exists on Windows and <c>EEXIST</c> on Unix.</item>
+    /// <item><see cref="FileMoveStatus.DestinationExists"/>: the <see cref="IOException"/> of the rename that found the destination there, which is
+    /// <c>ERROR_ALREADY_EXISTS</c> on Windows and <c>EEXIST</c> on Unix.</item>
     /// <item><see cref="FileMoveStatus.DestinationDeletePending"/>: a <see cref="FileDeletePendingException"/> for the destination, with the <see
     /// cref="Exception.HResult"/> of a sharing violation.</item>
+    /// <item><see cref="FileMoveStatus.RequiresCopy"/>: the <see cref="IOException"/> of the rename that could not be made, which is
+    /// <c>ERROR_NOT_SAME_DEVICE</c> on Windows and <c>EXDEV</c> on Unix.</item>
     /// </list>
     /// <para>
     /// <see cref="FileMoveStatus.SourceInUse"/>, <see cref="FileMoveStatus.SourceDeletePending"/> and <see cref="FileMoveStatus.DestinationDeletePending"/>
@@ -65,7 +67,8 @@ public readonly struct FileMoveResult
     /// not exist.</exception>
     /// <exception cref="FileDeletePendingException">The file was not moved because its deletion or that of the destination that was to be overwritten is
     /// pending (Windows).</exception>
-    /// <exception cref="IOException">The file was not moved because it is in use (Windows) or the destination exists.</exception>
+    /// <exception cref="IOException">The file was not moved because it is in use (Windows), the destination exists or the move could only be made
+    /// by copying.</exception>
     public void ThrowIfFailed()
     {
         if (Status is not FileMoveStatus.Moved)
@@ -89,6 +92,8 @@ public readonly struct FileMoveResult
             FileMoveStatus.DestinationExists when _source.PathFormat == PathFormat.Windows => Interop.Windows.GetDestinationExistsException(_destination),
             FileMoveStatus.DestinationExists => Interop.Unix.GetDestinationExistsException(_source, _destination),
             FileMoveStatus.DestinationDeletePending => Interop.Windows.GetDeletePendingException(_destination),
+            FileMoveStatus.RequiresCopy when _source.PathFormat == PathFormat.Windows => Interop.Windows.GetNotSameDeviceException(_destination),
+            FileMoveStatus.RequiresCopy => Interop.Unix.GetCrossDeviceException(_source, _destination),
             _ => throw new UnreachableException(),
         };
     }

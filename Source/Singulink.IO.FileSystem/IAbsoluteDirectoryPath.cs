@@ -117,23 +117,20 @@ public partial interface IAbsoluteDirectoryPath : IAbsolutePath, IDirectoryPath
     void MoveTo(IAbsoluteDirectoryPath destinationDir);
 
     /// <summary>
-    /// Moves the directory to a new location on the same volume that nothing exists at, in such a way that, of several attempts to move the same
-    /// directory at the same time, at most one succeeds, and returns the outcome instead of throwing if the directory was not moved because something
-    /// was not found, the destination exists, the directory or something in it is in use, or its deletion is pending.
+    /// Moves the directory to a new location that nothing exists at, without copying it, in such a way that, of several attempts to move the same
+    /// directory at the same time, at most one succeeds, and returns the expected reasons that it was not moved instead of throwing.
     /// </summary>
-    /// <param name="destinationDir">The new location for the directory, which must be on the same volume as the directory. It is the path that the
-    /// directory itself gets, not the directory that it is moved into.</param>
+    /// <param name="destinationDir">The new location for the directory. It is the path that the directory itself gets, not the directory that it is moved
+    /// into.</param>
     /// <returns>The outcome, whose <see cref="DirectoryMoveResult.Status"/> is <see cref="DirectoryMoveStatus.Moved"/> if the directory was moved;
     /// otherwise the reason that it was not.</returns>
     /// <remarks>
     /// <para>
     /// This is for directories what <see cref="IAbsoluteFilePath.TryMoveToExclusive"/> is for files, without the option to overwrite: a directory is
-    /// never moved onto anything. The directory is renamed with everything in it and is never copied, so a destination on another volume throws an
-    /// <see cref="IOException"/>, as it does from <see cref="MoveTo"/>: that is a mistake in the paths and not an outcome that trying again changes.
-    /// Where <see cref="MoveTo"/> throws a <see cref="DirectoryNotFoundException"/> that does not say what was not found, or an <see
-    /// cref="IOException"/> for an existing destination or for a directory in use, this method returns a <see cref="DirectoryMoveResult"/> and
-    /// allocates nothing, and a move that succeeds allocates nothing either. Every other failure throws. A caller that gives up on a status gets the
-    /// exception for it from <see cref="DirectoryMoveResult.ThrowIfFailed"/>.</para>
+    /// never moved onto anything. Where <see cref="MoveTo"/> throws a <see cref="DirectoryNotFoundException"/> that does not say what was not found,
+    /// or an <see cref="IOException"/> for an existing destination, for a move that could only be made by copying or for a directory in use, this
+    /// method returns a <see cref="DirectoryMoveResult"/> and allocates nothing, and a move that succeeds allocates nothing either. Every other failure
+    /// throws. A caller that gives up on a status gets the exception for it from <see cref="DirectoryMoveResult.ThrowIfFailed"/>.</para>
     /// <para>
     /// The result says what was not found. <see cref="DirectoryMoveStatus.SourceNotFound"/> means that the parent directory of the directory exists
     /// and the directory is not in it, which is what a party that loses gets once another party has moved it. <see
@@ -141,6 +138,15 @@ public partial interface IAbsoluteDirectoryPath : IAbsolutePath, IDirectoryPath
     /// and says nothing about the directory. <see cref="DirectoryMoveStatus.DestinationParentNotFound"/> means that the directory exists and the
     /// directory it was to be moved into does not, so the caller can create that one and try again. If more than one of them is the case, what is
     /// wrong with the directory is returned before what is wrong with the destination.</para>
+    /// <para>
+    /// The directory is renamed with everything in it and is never copied. If the move could only be made by copying it, the result is <see
+    /// cref="DirectoryMoveStatus.RequiresCopy"/>, for the same reasons as for a file (see <see cref="IAbsoluteFilePath.TryMoveToExclusive"/>).
+    /// The directory is then still where it was, and the parent directory of the destination exists. Whether something exists at the destination is not
+    /// known, except on macOS, where an existing destination gives <see cref="DirectoryMoveStatus.DestinationExists"/> instead. Trying again gives the
+    /// same result until the paths or the mounts change.</para>
+    /// <para>
+    /// On Linux there is one more reason: a directory that comes from a lower layer of an overlay file system, which for a container is its image, even
+    /// when the directory is renamed within its own parent directory, unless <c>redirect_dir</c> is turned on for the overlay.</para>
     /// <para>
     /// The destination is never replaced and nothing is merged into it. <see cref="DirectoryMoveStatus.DestinationExists"/> is returned for a file, a
     /// symbolic link and a directory alike, including an empty directory, which a plain rename replaces on Unix. An existing destination is refused as
@@ -189,7 +195,7 @@ public partial interface IAbsoluteDirectoryPath : IAbsolutePath, IDirectoryPath
     /// <exception cref="ArgumentException"><paramref name="destinationDir"/> is not a path in the format of the current platform.</exception>
     /// <exception cref="UnauthorizedIOAccessException">Access to the directory or to the parent directory of <paramref name="destinationDir"/> is
     /// denied.</exception>
-    /// <exception cref="IOException"><paramref name="destinationDir"/> is on another volume or is in the directory itself, the directory is a root
+    /// <exception cref="IOException"><paramref name="destinationDir"/> is in the directory itself, the directory is a root
     /// directory, the path of the directory points to a file, other parties kept creating and removing the directory or one of the parent directories
     /// for as long as the move was tried (Unix), or the move failed in another way.</exception>
     DirectoryMoveResult TryMoveToExclusive(IAbsoluteDirectoryPath destinationDir);

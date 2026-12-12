@@ -17,7 +17,8 @@ internal static partial class Interop
         /// file without sharing deletion.</para>
         /// <para>
         /// Access denied is also how Windows reports a file with a pending delete (one that was deleted and stays until the handles that are open on it are
-        /// closed), so the file is looked at once more (see <see cref="GetOpenStatus(string)"/>) as the move does: a pending delete is its own result, and a file
+        /// closed), so the file is looked at once more (see <see cref="GetOpenStatus(string)"/>) as the move does: a pending delete is its own result,
+        /// unless it is that of a directory above the file, which is not found (see <see cref="IsInDirectoryWithPendingDelete"/>), and a file
         /// that has gone since is deleted again, which says what is not found (or deletes a file that was created since). Anything else that the second
         /// look finds leaves the access denied error as it is, which is what a read-only file, a directory and a denied permission get.</para>
         /// </remarks>
@@ -50,7 +51,7 @@ internal static partial class Interop
                         int status = GetOpenStatus(file.PathExport);
 
                         if (status is WindowsNative.STATUS_DELETE_PENDING)
-                            return FileDeleteStatus.DeletePending;
+                            return IsInDirectoryWithPendingDelete(file) ? FileDeleteStatus.DirectoryNotFound : FileDeleteStatus.DeletePending;
 
                         // Only a file that has gone since is worth deleting again, and not forever if files keep being deleted under this name.
                         if (status is WindowsNative.STATUS_OBJECT_NAME_NOT_FOUND or WindowsNative.STATUS_OBJECT_PATH_NOT_FOUND && attempt < MaxAttempts)

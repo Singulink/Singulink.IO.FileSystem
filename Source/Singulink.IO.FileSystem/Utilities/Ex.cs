@@ -31,4 +31,16 @@ internal static class Ex
     {
         return new UnauthorizedIOAccessException(ex.Message, ex);
     }
+
+    /// <summary>
+    /// Converts access denied to a path, which Windows also reports for a path in a directory whose deletion is pending: that gets the exception for a
+    /// path that is not found instead (see <see cref="Interop.Windows.IsInDirectoryWithPendingDelete"/>). Only to be called once access was denied.
+    /// </summary>
+    public static Exception Convert(UnauthorizedAccessException ex, IAbsolutePath path)
+    {
+        if (path.PathFormat == PathFormat.Windows && Interop.Windows.IsDeniedInDirectoryWithPendingDelete(path))
+            return path is IAbsoluteDirectoryPath dir ? NotFound(dir) : NotFound((IAbsoluteFilePath)path);
+
+        return Convert(ex);
+    }
 }

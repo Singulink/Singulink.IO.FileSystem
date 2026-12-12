@@ -46,7 +46,7 @@ switch (job.TryMoveToExclusive(claimedJob).Status)
 }
 ```
 
-The destination must be on the same volume, because the file is never copied. The statuses not shown here are <xref:Singulink.IO.FileMoveStatus.DestinationExists> (with `overwrite: false`) and the Windows statuses for a deletion that is pending.
+The file is never copied: a move that could only be made by copying, such as to another volume, gives <xref:Singulink.IO.FileMoveStatus.RequiresCopy> and leaves the file where it was. The other statuses not shown here are <xref:Singulink.IO.FileMoveStatus.DestinationExists> (with `overwrite: false`) and the Windows statuses for a deletion that is pending.
 
 #### Trying Again, Then Giving Up
 

@@ -26,7 +26,8 @@ internal static partial class Interop
         /// <para>
         /// An entry in a directory whose deletion is pending has the status of a pending delete too, although nothing has that name. The two are told
         /// apart by looking for the name in its directory: the listing has an entry whose deletion is pending, and a directory whose own deletion is
-        /// pending cannot be listed. In that case it is the directory that is being deleted, which is not a result.</para>
+        /// pending cannot be listed. If the name is not listed, the directory is looked at (see <see cref="IsInDirectoryWithPendingDelete"/>), and
+        /// a directory that is being deleted is reported as one that is not found.</para>
         /// </remarks>
         public static FileCreateStatus TryCreateNewFile(IAbsoluteFilePath.Impl file)
         {
@@ -74,6 +75,9 @@ internal static partial class Interop
                         {
                             if (IsListed(file, out int listError))
                                 return FileCreateStatus.DeletePending;
+
+                            if (IsInDirectoryWithPendingDelete(file))
+                                return FileCreateStatus.DirectoryNotFound;
 
                             // Not listed any more: its deletion has completed since. Anything else is the directory, which cannot be read.
                             isGone = listError is WindowsNative.Errors.FILE_NOT_FOUND or WindowsNative.Errors.PATH_NOT_FOUND;

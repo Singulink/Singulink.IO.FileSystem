@@ -1,5 +1,11 @@
 # Singulink.IO.FileSystem Version History
 
+## Version 3.5
+
+- Fixed: `IAbsoluteFilePath.TryMoveToExclusive` and `IAbsoluteDirectoryPath.TryMoveToExclusive` threw an `IOException` for a move that could only be made by copying, such as to another volume, instead of returning a status
+- Fixed: on Windows, a path in a directory whose deletion is pending was reported as access denied or as a file being deleted; it is now reported as a path in a directory that is not found, except by `IAbsoluteDirectoryPath.Create` and `IAbsoluteDirectoryPath.MoveTo`
+- New `FileMoveStatus.RequiresCopy` and `DirectoryMoveStatus.RequiresCopy` values for a move that could only be made by copying; see [Requires Copy](https://www.singulink.com/Docs/Singulink.IO.FileSystem/articles/reference/operation-results.html#requires-copy)
+
 ## Version 3.4
 
 - Now targets .NET 10 and no longer supports .NET 8 and 9, which are out of support; version 3.3 remains the last version for them

@@ -12,9 +12,6 @@ public class TryCreateNewTests
 {
     private const string TestDirName = "_test_trycreatenew";
 
-    // The number of times that MeasureAllocations calls what it measures.
-    private const int MeasuredCalls = 60;
-
     // The HResult of the exception that Windows reports access denied with.
     private const int AccessDenied = unchecked((int)0x80070005);
 
@@ -374,25 +371,6 @@ public class TryCreateNewTests
             file.TryCreateNew().Status.ShouldBe(FileCreateStatus.DeletePending);
 
         file.TryCreateNew().Status.ShouldBe(FileCreateStatus.Created);
-    }
-
-    [TestMethod]
-    public void ParentDeletePending_ThrowsUnauthorizedOnWindows()
-    {
-        if (!OperatingSystem.IsWindows())
-            return;
-
-        var dir = CreateEmptyTestDirectory(TestDirName);
-        var subdir = dir.CombineDirectory("pending_dir");
-        subdir.Create();
-
-        var file = subdir.CombineFile("test.file");
-
-        // Nothing with the name of the file is being deleted: its directory is, which is not one of the results.
-        using (DeleteDirectoryAndKeepPending(subdir))
-            Should.Throw<UnauthorizedIOAccessException>(() => file.TryCreateNew()).HResult.ShouldBe(AccessDenied);
-
-        file.TryCreateNew().Status.ShouldBe(FileCreateStatus.DirectoryNotFound);
     }
 
     // ---- Still thrown ----
@@ -797,27 +775,5 @@ public class TryCreateNewTests
     {
         _ = file.PathExport;
         return file;
-    }
-
-    /// <summary>
-    /// Calls the creation <see cref="MeasuredCalls"/> times, measuring the last 50 calls so that whatever the first calls set up once is not counted,
-    /// and returns the number of bytes allocated by them.
-    /// </summary>
-    private static long MeasureAllocations(Func<bool> create)
-    {
-        bool expected = true;
-
-        for (int i = 0; i < MeasuredCalls - 50; i++)
-            expected &= create();
-
-        long before = GC.GetAllocatedBytesForCurrentThread();
-
-        for (int i = 0; i < 50; i++)
-            expected &= create();
-
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        expected.ShouldBeTrue();
-
-        return allocated;
     }
 }

@@ -50,7 +50,9 @@ public readonly struct DirectoryMoveResult
     /// <item><see cref="DirectoryMoveStatus.DestinationParentNotFound"/>: a <see cref="DirectoryNotFoundException"/> for the parent directory of the
     /// destination.</item>
     /// <item><see cref="DirectoryMoveStatus.DestinationExists"/>: the <see cref="IOException"/> of the rename that found the destination there, which is
-    /// the error that a file already exists on Windows and <c>EEXIST</c> on Unix.</item>
+    /// <c>ERROR_ALREADY_EXISTS</c> on Windows and <c>EEXIST</c> on Unix.</item>
+    /// <item><see cref="DirectoryMoveStatus.RequiresCopy"/>: the <see cref="IOException"/> of the rename that could not be made, which is
+    /// <c>ERROR_NOT_SAME_DEVICE</c> on Windows and <c>EXDEV</c> on Unix.</item>
     /// </list>
     /// <para>
     /// The two statuses for something that was not found beside the directory itself have the same type of exception as the one for the directory, and
@@ -61,8 +63,8 @@ public readonly struct DirectoryMoveResult
     /// <exception cref="DirectoryNotFoundException">The directory was not moved because it, its parent directory or the parent directory of the
     /// destination does not exist.</exception>
     /// <exception cref="FileDeletePendingException">The directory was not moved because its deletion is pending (Windows).</exception>
-    /// <exception cref="IOException">The directory was not moved because it or something in it is in use (Windows) or the destination
-    /// exists.</exception>
+    /// <exception cref="IOException">The directory was not moved because it or something in it is in use (Windows), the destination exists or the
+    /// move could only be made by copying.</exception>
     public void ThrowIfFailed()
     {
         if (Status is not DirectoryMoveStatus.Moved)
@@ -85,6 +87,9 @@ public readonly struct DirectoryMoveResult
             DirectoryMoveStatus.DestinationParentNotFound => Ex.NotFound(_destination.ParentDirectory ?? _destination),
             DirectoryMoveStatus.DestinationExists when _source.PathFormat == PathFormat.Windows => Interop.Windows.GetDestinationExistsException(_destination),
             DirectoryMoveStatus.DestinationExists => Interop.Unix.GetDestinationExistsException(_source, _destination),
+            DirectoryMoveStatus.RequiresCopy when _source.PathFormat == PathFormat.Windows =>
+                Interop.Windows.GetNotSameDeviceException(_destination),
+            DirectoryMoveStatus.RequiresCopy => Interop.Unix.GetCrossDeviceException(_source, _destination),
             _ => throw new UnreachableException(),
         };
     }

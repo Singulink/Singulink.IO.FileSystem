@@ -20,8 +20,8 @@ public enum FileDeleteStatus
     NotFound,
 
     /// <summary>
-    /// The file was not deleted because its parent directory does not exist, which includes a volume that is not there. Whether the file exists is not
-    /// known.
+    /// The file was not deleted because its parent directory does not exist, which includes a volume that is not there and, on Windows, a directory whose
+    /// deletion is pending. Whether the file exists is not known.
     /// </summary>
     DirectoryNotFound,
 
@@ -37,5 +37,8 @@ public enum FileDeleteStatus
     /// deletion completes by itself. Nothing is left to do for a caller that only wants the file gone, and one that tries again after that finds it gone
     /// (<see cref="NotFound"/>). The name cannot be used for a new file until then. Windows only.
     /// </summary>
+    /// <remarks>
+    /// A file in a directory whose deletion is pending gets <see cref="DirectoryNotFound"/> instead.
+    /// </remarks>
     DeletePending,
 }

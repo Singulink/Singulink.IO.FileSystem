@@ -12,9 +12,6 @@ public class DirectoryTryMoveToExclusiveTests
 {
     private const string TestDirName = "_test_dir_trymovetoexclusive";
 
-    // The number of times that MeasureAllocations calls what it measures.
-    private const int MeasuredCalls = 60;
-
     // The HResult of the exception that Windows reports access denied with.
     private const int AccessDenied = unchecked((int)0x80070005);
 
@@ -659,31 +656,6 @@ public class DirectoryTryMoveToExclusiveTests
     // ---- Still thrown ----
 
     [TestMethod]
-    public void DestinationParentDeletePending_ThrowsUnauthorizedOnWindows()
-    {
-        if (!OperatingSystem.IsWindows())
-            return;
-
-        var dir = CreateEmptyTestDirectory(TestDirName);
-        var source = CreateDirectory(dir, "source");
-        var pendingDir = CreateDirectory(dir, "pending_dir", empty: true);
-        var destination = pendingDir.CombineDirectory("destination");
-
-        // The directory that the source was to be moved into was deleted and stays until the handle is closed. Windows reports that as access
-        // denied, as it does a directory with something open in it, which this is not: nothing is in use, with or without something open.
-        using (DeleteDirectoryAndKeepPending(pendingDir))
-        {
-            Should.Throw<UnauthorizedIOAccessException>(() => source.TryMoveToExclusive(destination)).HResult.ShouldBe(AccessDenied);
-
-            using (source.CombineFile("data.file").OpenStream(FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                Should.Throw<UnauthorizedIOAccessException>(() => source.TryMoveToExclusive(destination)).HResult.ShouldBe(AccessDenied);
-        }
-
-        source.TryMoveToExclusive(destination).Status.ShouldBe(DirectoryMoveStatus.DestinationParentNotFound);
-        ShouldHaveItsContent(source);
-    }
-
-    [TestMethod]
     public void DestinationParentDeniesAddingDirectories_ThrowsUnauthorizedOnWindows()
     {
         if (!OperatingSystem.IsWindows())
@@ -806,31 +778,79 @@ public class DirectoryTryMoveToExclusiveTests
         ShouldHaveItsContent(source);
     }
 
+    // ---- RequiresCopy ----
+
     [TestMethod]
-    public void OtherVolume_ThrowsIOExceptionAndDoesNotCopy()
+    public void OtherVolume_ReturnsRequiresCopyAndDoesNotCopy()
     {
-        // Only Linux has another file system at a known place that any user can write to.
-        if (!OperatingSystem.IsLinux() || !Directory.Exists("/dev/shm"))
-            return;
-
         var dir = CreateEmptyTestDirectory(TestDirName);
+        using var other = GetOtherVolume(dir, writable: false);
         var source = CreateDirectory(dir, "source");
-        var destination = DirectoryPath.ParseAbsolute("/dev/shm/").CombineDirectory($"_test_dir_trymovetoexclusive_{Guid.NewGuid():N}");
+        var destination = other.Directory.CombineDirectory("destination");
 
-        if (dir.PathDisplay.StartsWith("/dev/shm/", StringComparison.Ordinal))
-            return;
+        var result = source.TryMoveToExclusive(destination);
+        result.Status.ShouldBe(DirectoryMoveStatus.RequiresCopy);
 
-        try
+        // What the result throws is what the move threw before it returned this status.
+        var thrown = Should.Throw<IOException>(result.ThrowIfFailed);
+        thrown.ShouldBeOfType<IOException>();
+
+        if (OperatingSystem.IsWindows())
         {
-            Should.Throw<IOException>(() => source.TryMoveToExclusive(destination)).ShouldBeOfType<IOException>();
-
-            ShouldHaveItsContent(source);
-            destination.Exists.ShouldBeFalse();
+            thrown.HResult.ShouldBe(unchecked((int)0x80070011));
+            thrown.Message.ShouldBe($"The system cannot move the file to a different disk drive. Path: '{destination.PathDisplay}'.");
         }
-        finally
+        else
         {
-            destination.Delete(recursive: true);
+            thrown.HResult.ShouldBe(18);
+            thrown.Message.ShouldStartWith($"Failed to move directory '{source.PathDisplay}' to '{destination.PathDisplay}': rename failed with error 18 (");
         }
+
+        ShouldHaveItsContent(source);
+        destination.Exists.ShouldBeFalse();
+    }
+
+    [TestMethod]
+    public void OtherVolume_MissingSource_ReturnsSourceNotFound()
+    {
+        // Linux finds that the destination is on another mount before it looks for the directory.
+        var dir = CreateEmptyTestDirectory(TestDirName);
+        using var other = GetOtherVolume(dir, writable: false);
+        var destination = other.Directory.CombineDirectory("destination");
+
+        dir.CombineDirectory("missing").TryMoveToExclusive(destination).Status.ShouldBe(DirectoryMoveStatus.SourceNotFound);
+        dir.CombineDirectory("missing").CombineDirectory("missing").TryMoveToExclusive(destination).Status
+            .ShouldBe(DirectoryMoveStatus.SourceParentNotFound);
+    }
+
+    [TestMethod]
+    public void OtherVolume_MissingDestinationParent_ReturnsDestinationParentNotFound()
+    {
+        var dir = CreateEmptyTestDirectory(TestDirName);
+        using var other = GetOtherVolume(dir, writable: false);
+        var source = CreateDirectory(dir, "source");
+
+        source.TryMoveToExclusive(other.Directory.CombineDirectory("missing").CombineDirectory("destination")).Status
+            .ShouldBe(DirectoryMoveStatus.DestinationParentNotFound);
+
+        ShouldHaveItsContent(source);
+    }
+
+    [TestMethod]
+    public void OtherVolume_DestinationExists_ReplacesNothing()
+    {
+        var dir = CreateEmptyTestDirectory(TestDirName);
+        using var other = GetOtherVolume(dir);
+        var source = CreateDirectory(dir, "source");
+        var destination = other.Directory.CombineDirectory("destination");
+        destination.Create();
+
+        // Whether the destination exists is not known with this result: macOS refuses an existing destination before it looks at the volumes.
+        var expected = OperatingSystem.IsMacOS() ? DirectoryMoveStatus.DestinationExists : DirectoryMoveStatus.RequiresCopy;
+        source.TryMoveToExclusive(destination).Status.ShouldBe(expected);
+
+        ShouldHaveItsContent(source);
+        destination.IsEmpty.ShouldBeTrue();
     }
 
     [TestMethod]
@@ -1010,6 +1030,7 @@ public class DirectoryTryMoveToExclusiveTests
                 DirectoryMoveStatus.SourceDeletePending => (typeof(FileDeletePendingException), SharingViolation),
                 DirectoryMoveStatus.DestinationParentNotFound => (typeof(DirectoryNotFoundException), PathNotFound),
                 DirectoryMoveStatus.DestinationExists => (typeof(IOException), OperatingSystem.IsWindows() ? unchecked((int)0x800700B7) : 17),
+                DirectoryMoveStatus.RequiresCopy => (typeof(IOException), OperatingSystem.IsWindows() ? unchecked((int)0x80070011) : 18),
                 _ => throw new UnreachableException(),
             };
 
@@ -1496,6 +1517,19 @@ public class DirectoryTryMoveToExclusiveTests
     }
 
     [TestMethod]
+    public void OtherVolume_AllocatesNothing()
+    {
+        var dir = CreateEmptyTestDirectory(TestDirName);
+        using var other = GetOtherVolume(dir, writable: false);
+        var source = CreateDirectory(dir, "source");
+        var destination = Used(other.Directory.CombineDirectory("destination"));
+
+        MeasureAllocations(() => source.TryMoveToExclusive(destination).Status is DirectoryMoveStatus.RequiresCopy).ShouldBe(0);
+
+        ShouldHaveItsContent(source);
+    }
+
+    [TestMethod]
     public void SourceInUseAndDeletePending_AllocateNothing()
     {
         if (!OperatingSystem.IsWindows())
@@ -1571,27 +1605,5 @@ public class DirectoryTryMoveToExclusiveTests
     {
         _ = dir.PathExport;
         return dir;
-    }
-
-    /// <summary>
-    /// Calls the move <see cref="MeasuredCalls"/> times, measuring the last 50 calls so that whatever the first calls set up once is not counted, and
-    /// returns the number of bytes allocated by them.
-    /// </summary>
-    private static long MeasureAllocations(Func<bool> move)
-    {
-        bool expected = true;
-
-        for (int i = 0; i < MeasuredCalls - 50; i++)
-            expected &= move();
-
-        long before = GC.GetAllocatedBytesForCurrentThread();
-
-        for (int i = 0; i < 50; i++)
-            expected &= move();
-
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        expected.ShouldBeTrue();
-
-        return allocated;
     }
 }

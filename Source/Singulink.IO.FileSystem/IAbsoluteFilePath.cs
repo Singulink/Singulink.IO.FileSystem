@@ -175,10 +175,10 @@ public partial interface IAbsoluteFilePath : IAbsolutePath, IFilePath
     void MoveTo(IAbsoluteFilePath destinationFile, bool overwrite = false);
 
     /// <summary>
-    /// Moves the file to a new location on the same volume in such a way that, of several attempts to move the same file at the same time, at most one
+    /// Moves the file to a new location without copying it, in such a way that, of several attempts to move the same file at the same time, at most one
     /// succeeds.
     /// </summary>
-    /// <param name="destinationFile">The new location for the file, which must be on the same volume as the file.</param>
+    /// <param name="destinationFile">The new location for the file.</param>
     /// <param name="overwrite"><see langword="true"/> to allow an existing file to be overwritten; otherwise, <see langword="false"/>.</param>
     /// <remarks>
     /// <para>
@@ -198,8 +198,8 @@ public partial interface IAbsoluteFilePath : IAbsolutePath, IFilePath
     /// parties keep the file from being moved for now, and an attempt that is made later throws <see cref="FileNotFoundException"/>. The type tells them
     /// apart, and so does <see cref="TryMoveToExclusive"/>.</para>
     /// <para>
-    /// The file is never copied, so unlike <see cref="MoveTo"/> this method throws an <see cref="IOException"/> if <paramref name="destinationFile"/> is
-    /// on another volume. A symbolic link is moved itself, not its target.</para>
+    /// The file is never copied, so unlike <see cref="MoveTo"/> this method throws an <see cref="IOException"/> if the move could only be made by
+    /// copying, such as to another volume. A symbolic link is moved itself, not its target.</para>
     /// <para>
     /// On Windows the file is opened with delete access and without sharing deletion, and is renamed through that handle. Handles that are open on the
     /// file and share deletion (<see cref="FileShare.Delete"/>), such as those of readers and of a writer appending to it, do not block the move and stay
@@ -223,28 +223,27 @@ public partial interface IAbsoluteFilePath : IAbsolutePath, IFilePath
     /// <exception cref="FileDeletePendingException">The file is being deleted, or <paramref name="destinationFile"/> is being deleted and <paramref
     /// name="overwrite"/> is <see langword="true"/> (Windows).</exception>
     /// <exception cref="IOException">The file is being moved by another party or is open without sharing deletion (Windows), <paramref
-    /// name="destinationFile"/> exists and <paramref name="overwrite"/> is <see langword="false"/>, <paramref name="destinationFile"/> is on another
-    /// volume, or either path points to a directory.</exception>
+    /// name="destinationFile"/> exists and <paramref name="overwrite"/> is <see langword="false"/>, the move could only be made by copying, or
+    /// either path points to a directory.</exception>
     void MoveToExclusive(IAbsoluteFilePath destinationFile, bool overwrite = false);
 
     /// <summary>
-    /// Moves the file to a new location on the same volume as <see cref="MoveToExclusive"/> does, and returns the outcome instead of throwing if the file was
-    /// not moved because something was not found, the destination exists, the file is in use, or the deletion of the file or of a destination that was
-    /// to be overwritten is pending.
+    /// Moves the file to a new location without copying it, as <see cref="MoveToExclusive"/> does, and returns the expected reasons that it was not moved
+    /// instead of throwing.
     /// </summary>
-    /// <param name="destinationFile">The new location for the file, which must be on the same volume as the file.</param>
+    /// <param name="destinationFile">The new location for the file.</param>
     /// <param name="overwrite"><see langword="true"/> to allow an existing file to be overwritten; otherwise, <see langword="false"/>.</param>
     /// <returns>The outcome, whose <see cref="FileMoveResult.Status"/> is <see cref="FileMoveStatus.Moved"/> if the file was moved; otherwise the reason
     /// that it was not.</returns>
     /// <remarks>
     /// <para>
     /// The move is the one that <see cref="MoveToExclusive"/> makes, with the same guarantee that at most one of several attempts to move the same file at
-    /// the same time succeeds, and everything in the remarks there about volumes, links and open handles applies. The difference is how an attempt that
-    /// does not move the file is reported. Where <see cref="MoveToExclusive"/> throws a <see cref="FileNotFoundException"/>, a <see
-    /// cref="DirectoryNotFoundException"/>, or an <see cref="IOException"/> for an existing destination, for a sharing violation on the file or for a
-    /// file that is being deleted, this method returns a <see cref="FileMoveResult"/> and allocates nothing, so a party that loses does not pay for an
-    /// exception. Every other failure throws as it does there. A caller that gives up on a status gets the exception for it from <see
-    /// cref="FileMoveResult.ThrowIfFailed"/>.</para>
+    /// the same time succeeds, and everything in the remarks there about links and open handles applies. The difference is how an attempt that does not
+    /// move the file is reported. Where <see cref="MoveToExclusive"/> throws a <see cref="FileNotFoundException"/>, a <see
+    /// cref="DirectoryNotFoundException"/>, or an <see cref="IOException"/> for an existing destination, for a move that could only be made by copying, for a
+    /// sharing violation on the file or for a file that is being deleted, this method returns a <see cref="FileMoveResult"/> and allocates nothing, so a
+    /// party that loses does not pay for an exception. Every other failure throws as it does there. A caller that gives up on a status gets the exception
+    /// for it from <see cref="FileMoveResult.ThrowIfFailed"/>.</para>
     /// <para>
     /// The result says what was not found, which the exceptions of a move do not do reliably. <see cref="FileMoveStatus.SourceNotFound"/> means that the
     /// file's parent directory exists and the file is not in it, which is what a party that loses gets once the file has been moved. <see
@@ -252,6 +251,23 @@ public partial interface IAbsoluteFilePath : IAbsolutePath, IFilePath
     /// says nothing about the file. <see cref="FileMoveStatus.DestinationDirectoryNotFound"/> means that the file exists and the directory it was to be
     /// moved into does not, so the caller can create that directory and try again. If more than one of them is the case, what is wrong with the file is
     /// returned before what is wrong with the destination.</para>
+    /// <para>
+    /// The file is never copied. If the move could only be made by copying it, the result is <see cref="FileMoveStatus.RequiresCopy"/>: the file is
+    /// still where it was, nothing was created at the destination, and the parent directory of the destination exists. Whether something exists
+    /// at the destination is not known, except on macOS with <paramref name="overwrite"/> set to <see langword="false"/>, where an existing destination
+    /// gives <see cref="FileMoveStatus.DestinationExists"/> instead. Trying again gives the same result until the paths or the mounts change.</para>
+    /// <para>
+    /// A destination on another volume is the usual reason. These are the other reasons, some of them on the same volume:</para>
+    /// <list type="bullet">
+    /// <item>Windows: a volume mounted in a folder, a junction or a symbolic link in the path that leads to another volume, and a move between a local
+    /// path and a network (UNC) path or between different shares, even when both lead to the same volume, such as from <c>C:\a</c> to
+    /// <c>\\localhost\C$\b</c>.</item>
+    /// <item>Linux: another mount of the same file system, such as a bind mount.</item>
+    /// <item>macOS: another APFS volume in the same container.</item>
+    /// </list>
+    /// <para>
+    /// It is not the result for a drive that is substituted for a folder (<c>subst</c>) on Windows, which is on the volume of that folder, or for paths
+    /// through the firmlinks that join the system and data volumes on macOS, such as <c>/Users</c>.</para>
     /// <para>
     /// On Windows a party whose attempt overlaps the winner's gets <see cref="FileMoveStatus.SourceInUse"/>. Any other handle that is open on the file
     /// without sharing deletion causes the same result, so it says that a handle of another party keeps the file from being moved for now, and not that
@@ -288,9 +304,9 @@ public partial interface IAbsoluteFilePath : IAbsolutePath, IFilePath
     /// <exception cref="ArgumentException"><paramref name="destinationFile"/> is not a path in the format of the current platform.</exception>
     /// <exception cref="UnauthorizedIOAccessException">Access to the file or to <paramref name="destinationFile"/> is denied, which on Windows includes
     /// a <paramref name="destinationFile"/> that is open or read-only when <paramref name="overwrite"/> is <see langword="true"/>.</exception>
-    /// <exception cref="IOException"><paramref name="destinationFile"/> is on another volume, the file's path points to a directory, <paramref
-    /// name="destinationFile"/> points to a directory and <paramref name="overwrite"/> is <see langword="true"/>, other parties kept creating and
-    /// removing the file or one of the directories for as long as the move was tried (Unix), or the move failed in another way.</exception>
+    /// <exception cref="IOException">The file's path points to a directory, <paramref name="destinationFile"/> points to a directory and <paramref
+    /// name="overwrite"/> is <see langword="true"/>, other parties kept creating and removing the file or one of the directories for as long as the move
+    /// was tried (Unix), or the move failed in another way.</exception>
     FileMoveResult TryMoveToExclusive(IAbsoluteFilePath destinationFile, bool overwrite = false);
 
     /// <summary>

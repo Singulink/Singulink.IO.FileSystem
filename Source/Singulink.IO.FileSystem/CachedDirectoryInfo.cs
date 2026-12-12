@@ -56,7 +56,7 @@ public class CachedDirectoryInfo : CachedEntryInfo
         }
         catch (UnauthorizedAccessException ex)
         {
-            throw Ex.Convert(ex);
+            throw Ex.Convert(ex, path);
         }
 
         if (attributes is (FileAttributes)(-1))

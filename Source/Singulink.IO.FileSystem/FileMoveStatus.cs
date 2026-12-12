@@ -21,7 +21,8 @@ public enum FileMoveStatus
     SourceNotFound,
 
     /// <summary>
-    /// The file was not moved because its parent directory does not exist, which includes a volume that is not there. Whether the file exists is not known.
+    /// The file was not moved because its parent directory does not exist, which includes a volume that is not there and, on Windows, a directory whose
+    /// deletion is pending. Whether the file exists is not known.
     /// </summary>
     SourceDirectoryNotFound,
 
@@ -36,10 +37,14 @@ public enum FileMoveStatus
     /// The file cannot be moved because it was deleted: it stays, and cannot be opened, until the handles that other parties have open on it are closed,
     /// and then its deletion completes by itself. A caller that tries again after that finds it gone (<see cref="SourceNotFound"/>). Windows only.
     /// </summary>
+    /// <remarks>
+    /// A file in a directory whose deletion is pending gets <see cref="SourceDirectoryNotFound"/> instead.
+    /// </remarks>
     SourceDeletePending,
 
     /// <summary>
-    /// The file was not moved because the parent directory of the destination does not exist. The file exists.
+    /// The file was not moved because the parent directory of the destination does not exist, which includes, on Windows, a directory whose deletion is
+    /// pending. The file exists.
     /// </summary>
     DestinationDirectoryNotFound,
 
@@ -53,5 +58,18 @@ public enum FileMoveStatus
     /// until the handles that other parties have open on it are closed, and then its deletion completes by itself. The file exists. A caller that tries
     /// again after that moves the file. Without overwriting, such a destination is <see cref="DestinationExists"/>. Windows only.
     /// </summary>
+    /// <remarks>
+    /// A destination in a directory whose deletion is pending gets <see cref="DestinationDirectoryNotFound"/> instead.
+    /// </remarks>
     DestinationDeletePending,
+
+    /// <summary>
+    /// The file was not moved because the move could only be made by copying it, which an exclusive move never does. A destination on another volume is
+    /// the usual reason. The file exists, and so does the parent directory of the destination. Whether something exists at the destination is not known.
+    /// </summary>
+    /// <remarks>
+    /// Trying again gives the same status until the paths or the mounts change. The other reasons include some on the same volume, such as a move from
+    /// <c>C:\a</c> to <c>\\localhost\C$\b</c> on Windows: see <see cref="IAbsoluteFilePath.TryMoveToExclusive(IAbsoluteFilePath, bool)"/>.
+    /// </remarks>
+    RequiresCopy,
 }

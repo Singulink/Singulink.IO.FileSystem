@@ -86,6 +86,10 @@ public partial interface IAbsoluteFilePath
                 {
                     return EntryState.ParentDoesNotExist;
                 }
+                catch (UnauthorizedAccessException) when (PathFormat == PathFormat.Windows && Interop.Windows.IsDeniedInDirectoryWithPendingDelete(this))
+                {
+                    return EntryState.ParentDoesNotExist;
+                }
                 catch (UnauthorizedAccessException ex)
                 {
                     throw Ex.Convert(ex);
@@ -102,6 +106,10 @@ public partial interface IAbsoluteFilePath
                 try
                 {
                     attributes = File.GetAttributes(PathExport); // Works for both files and dirs
+                }
+                catch (UnauthorizedAccessException) when (PathFormat == PathFormat.Windows && Interop.Windows.IsDeniedInDirectoryWithPendingDelete(this))
+                {
+                    throw Ex.NotFound(ParentDirectory);
                 }
                 catch (UnauthorizedAccessException ex)
                 {
@@ -279,7 +287,13 @@ public partial interface IAbsoluteFilePath
                         ThrowIfFileIsDir(destinationFile);
 
                     if (!CanRetryAfterAccessDenied(this, attempt) && !(overwrite && CanRetryAfterAccessDenied(destinationFile, attempt)))
+                    {
+                        // A destination in a directory whose deletion is pending is denied too, with or without overwrite, and that directory is not found.
+                        if (!overwrite && PathFormat == PathFormat.Windows && Interop.Windows.IsDeniedInDirectoryWithPendingDelete(destinationFile))
+                            throw Ex.NotFound(destinationFile.ParentDirectory);
+
                         throw Ex.Convert(ex);
+                    }
                 }
             }
         }

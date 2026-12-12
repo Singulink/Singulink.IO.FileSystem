@@ -76,6 +76,11 @@ public abstract class CachedEntryInfo
         {
             attributes = fileInfo.Attributes;
         }
+        catch (UnauthorizedAccessException) when (path.PathFormat == PathFormat.Windows && Interop.Windows.IsDeniedInDirectoryWithPendingDelete(path))
+        {
+            // A path in a directory whose deletion is pending is in a directory that is not found.
+            throw ParentNotFound(path);
+        }
         catch (UnauthorizedAccessException ex)
         {
             throw Ex.Convert(ex);
@@ -85,9 +90,14 @@ public abstract class CachedEntryInfo
             return attributes;
 
         if (path.State is EntryState.ParentDoesNotExist)
-            throw new DirectoryNotFoundException($"A parent directory in the path '{path.PathDisplay}' does not exist.");
+            throw ParentNotFound(path);
 
         throw new FileNotFoundException($"No file or directory was found at path '{path.PathDisplay}'.", path.PathExport);
+
+        static DirectoryNotFoundException ParentNotFound(IAbsolutePath path)
+        {
+            return new DirectoryNotFoundException($"A parent directory in the path '{path.PathDisplay}' does not exist.");
+        }
     }
 
     /// <summary>

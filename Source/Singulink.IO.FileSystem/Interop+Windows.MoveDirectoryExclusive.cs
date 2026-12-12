@@ -7,8 +7,8 @@ internal static partial class Interop
         /// <summary>
         /// Renames a directory as <see cref="TryMoveFileExclusive"/> renames a file: through a handle that keeps every other rename and deletion of it
         /// out for as long as it is open, and without ever replacing what is at the destination. Returns a result instead of throwing where something
-        /// was not found, the destination exists, the directory or something in it is in use or its deletion is pending, and allocates nothing for
-        /// those results.
+        /// was not found, the destination exists, the move requires a copy, the directory or something in it is in use or its deletion is pending, and
+        /// allocates nothing for those results.
         /// </summary>
         /// <remarks>
         /// <para>
@@ -20,11 +20,12 @@ internal static partial class Interop
         /// Windows does not rename a directory while a file or a directory in it is open, at any depth and whatever that handle shares, and reports
         /// that as access denied (<c>STATUS_ACCESS_DENIED</c>, with <c>FileRenameInformationEx</c> and its POSIX semantics as well). That status is
         /// taken from the rename itself, so it is not the access denied that the Win32 functions make of other statuses, such as that of a pending
-        /// delete of the directory that the source is moved into, which is thrown as the access denied error that they report. What else denies a
+        /// delete of the directory that the source is moved into, which is reported as a directory that is not found. What else denies a
         /// rename is a right that the caller does not have. The right to delete the directory was granted when it was opened, and what the rename
         /// needs beside it is the right to add a directory to the parent directory of the destination. So that parent directory is opened for that
         /// right alone, which conflicts with no other handle (see <see cref="GetOpenStatus(ReadOnlySpan{char}, uint, uint)"/>). If it opens, neither
-        /// right is what was denied, and the result is that the directory is in use. If it is not there, that is the result. Otherwise the access
+        /// right is what was denied, and the result is that the directory is in use. If it is not there or is being deleted, or a directory above it
+        /// is, the result is that it is not found. Otherwise the access
         /// denied error is thrown as it is. Unlike the other results this one is concluded and not observed: nothing that Windows offers says that
         /// a handle is open in a directory. Something else that denies the rename with both rights granted, such as a file system filter, is
         /// reported as in use too, and so is a right that was denied at the moment of the rename and is granted a moment later.</para>
@@ -70,6 +71,13 @@ internal static partial class Interop
                     case WindowsNative.Errors.ALREADY_EXISTS or WindowsNative.Errors.FILE_EXISTS:
                         return DirectoryMoveStatus.DestinationExists;
 
+                    // A network path is on another device before the directory that the source was to be moved into is looked for, so it is looked up
+                    // (see TryMoveFileExclusive).
+                    case WindowsNative.Errors.NOT_SAME_DEVICE:
+                        return destination.ParentDirectory is { } destinationParent && !IsExistingDirectory(destinationParent)
+                            ? DirectoryMoveStatus.DestinationParentNotFound
+                            : DirectoryMoveStatus.RequiresCopy;
+
                     case WindowsNative.Errors.ACCESS_DENIED or WindowsNative.Errors.INVALID_PARAMETER when IsInside(destination, source):
                         throw Ex.DirMovedIntoItself(source, destination);
 
@@ -84,15 +92,16 @@ internal static partial class Interop
                         if (status >= 0)
                             return DirectoryMoveStatus.SourceInUse;
 
-                        if (status is WindowsNative.STATUS_OBJECT_NAME_NOT_FOUND or WindowsNative.STATUS_OBJECT_PATH_NOT_FOUND)
+                        // A pending delete of that directory, or of one above it, is a directory that is not found.
+                        if (status is WindowsNative.STATUS_OBJECT_NAME_NOT_FOUND or WindowsNative.STATUS_OBJECT_PATH_NOT_FOUND
+                            or WindowsNative.STATUS_DELETE_PENDING)
                             return DirectoryMoveStatus.DestinationParentNotFound;
 
                         break;
 
-                    // The directory that the source was to be moved into is being deleted, which the Win32 functions report as access denied.
+                    // The directory that the source was to be moved into is being deleted, which is a directory that is not found.
                     case WindowsNative.Errors.DELETE_PENDING:
-                        error = WindowsNative.Errors.ACCESS_DENIED;
-                        break;
+                        return DirectoryMoveStatus.DestinationParentNotFound;
                 }
             }
 

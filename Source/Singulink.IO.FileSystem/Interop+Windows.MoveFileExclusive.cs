@@ -9,9 +9,9 @@ internal static partial class Interop
     {
         /// <summary>
         /// Renames a file through a handle that keeps every other rename and deletion of it out for as long as it is open. Returns a status instead of
-        /// throwing where something was not found, the destination exists, the source is in use or the deletion of the source or of a destination that
-        /// was to be overwritten is pending, and allocates nothing for those statuses. This is the one implementation of the move: the throwing form
-        /// throws the exception that stands for the status (see <see cref="FileMoveResult.ThrowIfFailed"/>).
+        /// throwing where something was not found, the destination exists, the move requires a copy, the source is in use or the deletion of the source
+        /// or of a destination that was to be overwritten is pending, and allocates nothing for those statuses. This is the one implementation of the
+        /// move: the throwing form throws the exception that stands for the status (see <see cref="FileMoveResult.ThrowIfFailed"/>).
         /// </summary>
         /// <remarks>
         /// <para>
@@ -52,14 +52,25 @@ internal static partial class Interop
                 // The source is open, so anything that is not found here is the directory that the file was to be moved to. Access is denied where the
                 // destination cannot be replaced, which is told apart for a file whose deletion is pending and for nothing else: a destination that is
                 // open, read-only or a directory, and one that the caller may not delete, all open without an error when they are looked at again.
+                // Access is also denied, with or without overwrite, in a directory whose deletion is pending, which is a directory that is not found.
                 switch (error)
                 {
                     case WindowsNative.Errors.FILE_NOT_FOUND or WindowsNative.Errors.PATH_NOT_FOUND:
                         return FileMoveStatus.DestinationDirectoryNotFound;
                     case WindowsNative.Errors.ALREADY_EXISTS or WindowsNative.Errors.FILE_EXISTS when !overwrite:
                         return FileMoveStatus.DestinationExists;
+                    case WindowsNative.Errors.ACCESS_DENIED when IsDeniedInDirectoryWithPendingDelete(destination):
+                        return FileMoveStatus.DestinationDirectoryNotFound;
                     case WindowsNative.Errors.ACCESS_DENIED when overwrite && IsFileWithPendingDelete(destination):
                         return FileMoveStatus.DestinationDeletePending;
+
+                    // The destination is not on the device of the file, which the system finds before it looks for a destination to refuse or replace.
+                    // For a local volume it finds a missing directory first, but a network path is on another device before that directory is looked
+                    // for, so it is looked up. That is only done for this failure, and costs a move that succeeds nothing.
+                    case WindowsNative.Errors.NOT_SAME_DEVICE:
+                        return IsExistingDirectory(destination.ParentDirectory)
+                            ? FileMoveStatus.RequiresCopy
+                            : FileMoveStatus.DestinationDirectoryNotFound;
 
                     // Some versions of Windows (Windows Server 2025) fail the rename as an invalid parameter where a file has the name of the directory
                     // that the source was to be moved to. So that directory is looked at, and it is the result if it is not there.
@@ -91,7 +102,8 @@ internal static partial class Interop
         /// The status that says so cannot be had from the open that failed: <c>RtlGetLastNtStatus</c> gives what was last recorded for the thread, which
         /// is that open's status only as long as every way that it fails records one and nothing that the runtime does on the thread comes in between.
         /// So the source is opened once more in a way that returns its status (see <see cref="GetOpenStatus(string)"/>), and only a pending delete that this
-        /// second look finds is reported as one.</para>
+        /// second look finds is reported as one. If it is that of a directory above the source (see <see cref="IsInDirectoryWithPendingDelete"/>), it is
+        /// returned as <see cref="WindowsNative.Errors.PATH_NOT_FOUND"/>.</para>
         /// <para>
         /// The second look comes a moment later, and a pending delete seldom lasts that long: usually the file is gone by then. Then the source is
         /// opened again, which says what is not found (or opens a file that was created since). Anything else that the second look finds leaves the
@@ -126,9 +138,10 @@ internal static partial class Interop
 
                 int status = GetOpenStatus(source.PathExport);
 
+                // A pending delete of a directory above the source is one of a directory that is not found.
                 if (status is WindowsNative.STATUS_DELETE_PENDING)
                 {
-                    openError = WindowsNative.Errors.DELETE_PENDING;
+                    openError = IsInDirectoryWithPendingDelete(source) ? WindowsNative.Errors.PATH_NOT_FOUND : WindowsNative.Errors.DELETE_PENDING;
                     break;
                 }
 
@@ -228,14 +241,20 @@ internal static partial class Interop
         /// </summary>
         public static IOException GetDestinationExistsException(IAbsolutePath destination) => GetException(WindowsNative.Errors.ALREADY_EXISTS, destination);
 
+        /// <summary>
+        /// Gets the exception for a move that was not made because the destination is not on the device of the source, which is the error of the rename.
+        /// </summary>
+        public static IOException GetNotSameDeviceException(IAbsolutePath destination) => GetException(WindowsNative.Errors.NOT_SAME_DEVICE, destination);
+
         private static IOException GetException(int error, IAbsolutePath path)
         {
-            // The system's message for the error. Elsewhere the number means something else, and only the two errors that stand for results get here.
+            // The system's message for the error. Elsewhere the number means something else, and only the errors that stand for results get here.
             string errorMessage = OperatingSystem.IsWindows()
                 ? Marshal.GetPInvokeErrorMessage(error)
                 : error switch {
                     WindowsNative.Errors.SHARING_VIOLATION => "The process cannot access the file because it is being used by another process.",
                     WindowsNative.Errors.ALREADY_EXISTS => "Cannot create a file when that file already exists.",
+                    WindowsNative.Errors.NOT_SAME_DEVICE => "The system cannot move the file to a different disk drive.",
                     _ => $"Windows error {error}.",
                 };
 

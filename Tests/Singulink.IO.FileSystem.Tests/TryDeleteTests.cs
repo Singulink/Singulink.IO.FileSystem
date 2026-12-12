@@ -11,9 +11,6 @@ public class TryDeleteTests
 {
     private const string TestDirName = "_test_trydelete";
 
-    // The number of times that MeasureAllocations calls what it measures.
-    private const int MeasuredCalls = 60;
-
     // The HResult of the exception that Windows reports access denied with.
     private const int AccessDenied = unchecked((int)0x80070005);
 
@@ -857,27 +854,5 @@ public class TryDeleteTests
             // Don't leave paths behind that tools without long path support fail on.
             testDir.Delete(recursive: true);
         }
-    }
-
-    /// <summary>
-    /// Calls the delete <see cref="MeasuredCalls"/> times, measuring the last 50 calls so that whatever the first calls set up once is not counted, and
-    /// returns the number of bytes allocated by them.
-    /// </summary>
-    private static long MeasureAllocations(Func<bool> delete)
-    {
-        bool expected = true;
-
-        for (int i = 0; i < MeasuredCalls - 50; i++)
-            expected &= delete();
-
-        long before = GC.GetAllocatedBytesForCurrentThread();
-
-        for (int i = 0; i < 50; i++)
-            expected &= delete();
-
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        expected.ShouldBeTrue();
-
-        return allocated;
     }
 }

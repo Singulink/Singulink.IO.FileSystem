@@ -234,7 +234,7 @@ catch (FileNotFoundException)
 }
 ```
 
-The file is never copied, so the destination must be on the same volume. On Windows, a party whose attempt overlaps the winner's gets an <xref:System.IO.IOException> for a sharing violation instead. See [Claiming Files and Directories](exclusive-moves.md) for the patterns, and [Exclusive Guarantee](../reference/operation-results.md#exclusive-guarantee) for exactly what is promised.
+The file is never copied: a move that could only be made by copying, such as to another volume, throws an <xref:System.IO.IOException> (see [Requires Copy](../reference/operation-results.md#requires-copy)). On Windows, a party whose attempt overlaps the winner's gets an <xref:System.IO.IOException> for a sharing violation instead. See [Claiming Files and Directories](exclusive-moves.md) for the patterns, and [Exclusive Guarantee](../reference/operation-results.md#exclusive-guarantee) for exactly what is promised.
 
 #### TryMoveToExclusive
 
@@ -253,7 +253,7 @@ switch (job.TryMoveToExclusive(claimedJob).Status)
 }
 ```
 
-The status also says which directory was missing, and on Windows whether the file is in use or its deletion is pending. [Claiming a Job File](exclusive-moves.md#claiming-a-job-file) handles each status, and [File Moves](../reference/operation-results.md#file-moves) gives what each one means.
+The status also says which directory was missing, whether the move could only be made by copying, such as to another volume, and on Windows whether the file is in use or its deletion is pending. [Claiming a Job File](exclusive-moves.md#claiming-a-job-file) handles each status, and [File Moves](../reference/operation-results.md#file-moves) gives what each one means.
 
 ## Deleting
 

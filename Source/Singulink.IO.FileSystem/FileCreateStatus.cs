@@ -21,7 +21,8 @@ public enum FileCreateStatus
     AlreadyExists,
 
     /// <summary>
-    /// The file was not created because its parent directory does not exist, which includes a volume that is not there.
+    /// The file was not created because its parent directory does not exist, which includes a volume that is not there and, on Windows, a directory
+    /// whose deletion is pending.
     /// </summary>
     DirectoryNotFound,
 
@@ -30,5 +31,8 @@ public enum FileCreateStatus
     /// other parties have open on it are closed, and then its deletion completes by itself. A caller that tries again after that creates the file.
     /// Windows only.
     /// </summary>
+    /// <remarks>
+    /// A file in a directory whose deletion is pending gets <see cref="DirectoryNotFound"/> instead.
+    /// </remarks>
     DeletePending,
 }

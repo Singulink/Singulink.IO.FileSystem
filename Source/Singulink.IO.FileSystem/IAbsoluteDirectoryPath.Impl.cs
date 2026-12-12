@@ -41,6 +41,10 @@ public partial interface IAbsoluteDirectoryPath
                 {
                     return EntryState.ParentDoesNotExist;
                 }
+                catch (UnauthorizedAccessException) when (PathFormat == PathFormat.Windows && Interop.Windows.IsDeniedInDirectoryWithPendingDelete(this))
+                {
+                    return EntryState.ParentDoesNotExist;
+                }
                 catch (UnauthorizedAccessException ex)
                 {
                     throw Ex.Convert(ex);
@@ -64,7 +68,7 @@ public partial interface IAbsoluteDirectoryPath
                 }
                 catch (UnauthorizedAccessException ex)
                 {
-                    throw Ex.Convert(ex);
+                    throw Ex.Convert(ex, this);
                 }
             }
         }
@@ -102,6 +106,10 @@ public partial interface IAbsoluteDirectoryPath
                     attributes = File.GetAttributes(PathExport);
                 }
                 catch (FileNotFoundException)
+                {
+                    attributes = 0;
+                }
+                catch (UnauthorizedAccessException) when (PathFormat == PathFormat.Windows && Interop.Windows.IsDeniedInDirectoryWithPendingDelete(this))
                 {
                     attributes = 0;
                 }
@@ -392,7 +400,24 @@ public partial interface IAbsoluteDirectoryPath
             }
             catch (IOException ex) when (PathFormat == PathFormat.Windows && ex.GetType() == typeof(IOException))
             {
-                ThrowIfDirIsFile(this); // Get a better error message on windows if path points to a file
+                // Get a better error message on windows if path points to a file. Windows also denies a directory in a directory whose deletion is
+                // pending, with this exception if not recursive, and the state says that its parent directory does not exist then.
+                EntryState? state = null;
+
+                try
+                {
+                    state = State;
+                }
+                catch
+                {
+                }
+
+                if (state is EntryState.WrongType)
+                    throw Ex.DirIsFile(this);
+
+                if (state is EntryState.ParentDoesNotExist)
+                    throw Ex.NotFound(this);
+
                 throw;
             }
             catch (DirectoryNotFoundException)
@@ -414,7 +439,7 @@ public partial interface IAbsoluteDirectoryPath
             }
             catch (UnauthorizedAccessException ex)
             {
-                throw Ex.Convert(ex);
+                throw Ex.Convert(ex, this);
             }
         }
 
@@ -831,7 +856,7 @@ public partial interface IAbsoluteDirectoryPath
                 }
                 catch (UnauthorizedAccessException ex)
                 {
-                    throw Ex.Convert(ex);
+                    throw Ex.Convert(ex, this);
                 }
 
                 if (entryInfo is null)
@@ -850,7 +875,7 @@ public partial interface IAbsoluteDirectoryPath
                 }
                 catch (UnauthorizedAccessException ex)
                 {
-                    throw Ex.Convert(ex);
+                    throw Ex.Convert(ex, this);
                 }
             }
 
@@ -876,7 +901,7 @@ public partial interface IAbsoluteDirectoryPath
                 }
                 catch (UnauthorizedAccessException ex)
                 {
-                    throw Ex.Convert(ex);
+                    throw Ex.Convert(ex, this);
                 }
             }
         }

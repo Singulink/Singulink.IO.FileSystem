@@ -26,8 +26,8 @@ public enum DirectoryMoveStatus
     SourceNotFound,
 
     /// <summary>
-    /// The directory was not moved because its parent directory does not exist, which includes a volume that is not there. Whether the directory exists
-    /// is not known.
+    /// The directory was not moved because its parent directory does not exist, which includes a volume that is not there and, on Windows, a directory
+    /// whose deletion is pending. Whether the directory exists is not known.
     /// </summary>
     SourceParentNotFound,
 
@@ -44,10 +44,14 @@ public enum DirectoryMoveStatus
     /// closed, and then its deletion completes by itself. A caller that tries again after that finds it gone (<see cref="SourceNotFound"/>). Windows
     /// only.
     /// </summary>
+    /// <remarks>
+    /// A directory in a directory whose deletion is pending gets <see cref="SourceParentNotFound"/> instead.
+    /// </remarks>
     SourceDeletePending,
 
     /// <summary>
-    /// The directory was not moved because the parent directory of the destination does not exist. The directory exists.
+    /// The directory was not moved because the parent directory of the destination does not exist, which includes, on Windows, a directory whose
+    /// deletion is pending. The directory exists.
     /// </summary>
     DestinationParentNotFound,
 
@@ -56,4 +60,16 @@ public enum DirectoryMoveStatus
     /// The directory exists.
     /// </summary>
     DestinationExists,
+
+    /// <summary>
+    /// The directory was not moved because the move could only be made by copying it, which an exclusive move never does. A destination on another volume
+    /// is the usual reason. The directory exists, and so does the parent directory of the destination. Whether something exists at the destination is not
+    /// known.
+    /// </summary>
+    /// <remarks>
+    /// Trying again gives the same status until the paths or the mounts change. The other reasons include some on the same volume, such as a directory
+    /// that comes from the image of a Linux container, even when it is renamed within its own parent directory: see <see
+    /// cref="IAbsoluteDirectoryPath.TryMoveToExclusive(IAbsoluteDirectoryPath)"/>.
+    /// </remarks>
+    RequiresCopy,
 }

@@ -18,9 +18,45 @@ internal static partial class Interop
         public static bool IsGoneOrThrowIfDeletePending(IAbsoluteFilePath file)
         {
             if (IsDeletePending(file, out bool isGone))
-                throw GetDeletePendingException(file);
+                throw IsInDirectoryWithPendingDelete(file) ? Ex.NotFound(file.ParentDirectory) : GetDeletePendingException(file);
 
             return isGone;
+        }
+
+        /// <summary>
+        /// Returns whether a path that access was denied to is in a directory whose deletion is pending, as <see cref="IsInDirectoryWithPendingDelete"/>
+        /// does, after first opening the path to see whether a pending delete is what denied it. Nothing is allocated.
+        /// </summary>
+        public static bool IsDeniedInDirectoryWithPendingDelete(IAbsolutePath path)
+        {
+            return GetOpenStatus(path.PathExport) is WindowsNative.STATUS_DELETE_PENDING && IsInDirectoryWithPendingDelete(path);
+        }
+
+        /// <summary>
+        /// Returns whether the pending delete that an open of a path found is that of its parent directory or of a directory above it, rather than that
+        /// of the entry at the path. Nothing is allocated.
+        /// </summary>
+        /// <remarks>
+        /// Windows reports every path in a directory whose deletion is pending as pending itself, and the same for a path that goes through a missing
+        /// directory below it. So the parent directory is opened, following links as the path does: if that is pending as well, it is a directory
+        /// above the entry that is being deleted. A directory is only deleted while it is empty, so nothing is in it, and the path is one in a
+        /// directory that is not found. Only to be called once an open of the path found a pending delete.
+        /// </remarks>
+        public static bool IsInDirectoryWithPendingDelete(IAbsolutePath path)
+        {
+            ReadOnlySpan<char> exportPath = path.PathExport;
+
+            // The path of a directory ends with a separator, and a root has no parent directory.
+            if (path is IAbsoluteDirectoryPath dir)
+            {
+                if (dir.IsRoot)
+                    return false;
+
+                exportPath = exportPath[..^1];
+            }
+
+            var parent = exportPath[..(exportPath.LastIndexOf('\\') + 1)];
+            return GetOpenStatus(parent, WindowsNative.FILE_READ_ATTRIBUTES, 0) is WindowsNative.STATUS_DELETE_PENDING;
         }
 
         /// <summary>

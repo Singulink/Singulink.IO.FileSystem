@@ -240,28 +240,15 @@ public class MoveToExclusiveTests
     [DataRow(true)]
     public void OtherVolume_ThrowsIOExceptionAndDoesNotCopy(bool overwrite)
     {
-        // Only Linux has another file system at a known place that any user can write to.
-        if (!OperatingSystem.IsLinux() || !Directory.Exists("/dev/shm"))
-            return;
-
         var dir = CreateEmptyTestDirectory(TestDirName);
+        using var other = GetOtherVolume(dir, writable: false);
         var source = CreateFile(dir, "source.file");
-        var destination = DirectoryPath.ParseAbsolute("/dev/shm/").CombineFile($"_test_movetoexclusive_{Guid.NewGuid():N}.file");
+        var destination = other.Directory.CombineFile("destination.file");
 
-        if (dir.PathDisplay.StartsWith("/dev/shm/", StringComparison.Ordinal))
-            return;
+        Should.Throw<IOException>(() => source.MoveToExclusive(destination, overwrite)).ShouldBeOfType<IOException>();
 
-        try
-        {
-            Should.Throw<IOException>(() => source.MoveToExclusive(destination, overwrite)).ShouldBeOfType<IOException>();
-
-            ReadFile(source).ShouldBe(Content);
-            destination.Exists.ShouldBeFalse();
-        }
-        finally
-        {
-            destination.Delete();
-        }
+        ReadFile(source).ShouldBe(Content);
+        destination.Exists.ShouldBeFalse();
     }
 
     // ---- Other handles ----

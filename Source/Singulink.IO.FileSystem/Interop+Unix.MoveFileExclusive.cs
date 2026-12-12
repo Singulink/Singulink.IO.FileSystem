@@ -29,9 +29,9 @@ internal static partial class Interop
 
         /// <summary>
         /// Renames a file with a single system call, so that of several renames of the same file only one can succeed, and without ever copying it.
-        /// Returns a status instead of throwing where something was not found or the destination exists, and allocates nothing for those statuses.
-        /// This is the one implementation of the move: the throwing form throws the exception that stands for the status (see <see
-        /// cref="FileMoveResult.ThrowIfFailed"/>).
+        /// Returns a status instead of throwing where something was not found, the destination exists or it is on another mount (<c>EXDEV</c>), and
+        /// allocates nothing for those statuses. This is the one implementation of the move: the throwing form throws the exception that stands for the
+        /// status (see <see cref="FileMoveResult.ThrowIfFailed"/>).
         /// </summary>
         /// <remarks>
         /// <para>
@@ -91,6 +91,17 @@ internal static partial class Interop
 
                     if (errno is UnixNative.Errors.EEXIST && !overwrite)
                         return FileMoveStatus.DestinationExists;
+
+                    // Linux finds that the destination is on another mount before it looks for the file, so the file is looked up: what is wrong with
+                    // it comes first. The lookup is only for this failure, and costs a move that succeeds nothing.
+                    if (errno is UnixNative.Errors.EXDEV)
+                    {
+                        return GetSourceStatus(source, destination) switch {
+                            SourceStatus.DirectoryNotFound => FileMoveStatus.SourceDirectoryNotFound,
+                            SourceStatus.NotFound => FileMoveStatus.SourceNotFound,
+                            _ => FileMoveStatus.RequiresCopy,
+                        };
+                    }
 
                     // EINVAL is here for a directory that was removed during the rename on macOS. Nothing is returned for it but what is found below.
                     if (errno is not (UnixNative.Errors.ENOENT or UnixNative.Errors.ENOTDIR or UnixNative.Errors.EINVAL))
@@ -504,6 +515,14 @@ internal static partial class Interop
         public static IOException GetDestinationExistsException(IAbsolutePath source, IAbsolutePath destination)
         {
             return GetException(source, destination, "rename", UnixNative.Errors.EEXIST);
+        }
+
+        /// <summary>
+        /// Gets the exception for a move that was not made because the destination is not on the mount of the source, which is the error of the rename.
+        /// </summary>
+        public static IOException GetCrossDeviceException(IAbsolutePath source, IAbsolutePath destination)
+        {
+            return GetException(source, destination, "rename", UnixNative.Errors.EXDEV);
         }
 
         /// <summary>
