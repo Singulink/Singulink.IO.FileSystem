@@ -28,7 +28,14 @@
       "_appFaviconPath": "images/favicon.png",
       "_copyrightFooter": "© Singulink. All rights reserved.",
       "_enableSearch": true,
-      "_enableNewTab": true
+      "_enableNewTab": true,
+      "_enableAffix": true,
+      "_enablePrevNextLinks": true
+    },
+    "fileMetadata": {
+      "_enablePrevNextLinks": {
+        "api/**": false
+      }
     },
     "template": [ "default", "templates/singulinkfx" ],
     "xref": [ "https://learn.microsoft.com/en-us/dotnet/.xrefmap.json" ],

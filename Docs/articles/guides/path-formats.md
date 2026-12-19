@@ -1,5 +1,3 @@
-<div class="article">
-
 # Windows, Unix and Portable Paths
 
 Every path carries a <xref:Singulink.IO.PathFormat> describing the rules it follows: separator character, what counts as a valid entry name, whether absolute or rooted-relative paths are allowed, and so on. The library exposes three format singletons plus <xref:Singulink.IO.PathFormat.Current?displayProperty=nameWithType>. Choosing the right format up front lets you parse paths from any platform, store paths in a portable way, and convert between formats explicitly.
@@ -163,5 +161,3 @@ Formats come up again in these guides:
 - [Combining and Navigating Paths](combining-and-navigating.md): cross-format combine rules in practice.
 - [Moving From System.IO](../system.io/interop-and-migration.md): when to use <xref:Singulink.IO.IAbsolutePath.PathExport?displayProperty=nameWithType>.
 - [Paths in Configuration and JSON](type-converters.md#path-formats): the formats paths are written and read in by the type converters and JSON converters.
-
-</div>

@@ -1,5 +1,3 @@
-<div class="article">
-
 # Move, Create and Delete Results
 
 This page gives the exact outcomes of the operations that return a result, instead of throwing, for what can happen when several parties share files. They are <xref:Singulink.IO.IAbsoluteFilePath.TryMoveToExclusive*?displayProperty=nameWithType>, <xref:Singulink.IO.IAbsoluteDirectoryPath.TryMoveToExclusive*?displayProperty=nameWithType>, <xref:Singulink.IO.IAbsoluteFilePath.TryCreateNew*?displayProperty=nameWithType> and <xref:Singulink.IO.IAbsoluteFilePath.TryDelete*?displayProperty=nameWithType>, plus the throwing <xref:Singulink.IO.IAbsoluteFilePath.MoveToExclusive*?displayProperty=nameWithType>. Each result has a `Status` that names the outcome and a `ThrowIfFailed` method that throws the exception for it. For how to use them, see [Claiming Files and Directories](../guides/exclusive-moves.md).
@@ -220,5 +218,3 @@ return true;
 The success statuses are <xref:Singulink.IO.FileMoveStatus.Moved>, <xref:Singulink.IO.DirectoryMoveStatus.Moved>, <xref:Singulink.IO.FileDeleteStatus.Deleted> and <xref:Singulink.IO.FileCreateStatus.Created>. The `default` value of each result has its success status, so its `ThrowIfFailed` does nothing. The `ToString` method of a result gives the name of its status.
 
 Nothing is allocated for any result of the four `Try` operations, including the success results.
-
-</div>

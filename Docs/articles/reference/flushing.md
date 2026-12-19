@@ -1,5 +1,3 @@
-<div class="article">
-
 # Flushing to Disk by Platform
 
 This page gives the exact behaviour of <xref:Singulink.IO.IAbsoluteFilePath.FlushToDisk*?displayProperty=nameWithType>, <xref:Singulink.IO.FilePath.FlushToDisk(Microsoft.Win32.SafeHandles.SafeFileHandle)?displayProperty=nameWithType> and <xref:Singulink.IO.IAbsoluteDirectoryPath.FlushToDisk*?displayProperty=nameWithType> on each platform. For the pattern that uses them, see [Making Writes Survive a Crash](../guides/durable-writes.md).
@@ -85,5 +83,3 @@ A flush of a file or directory that does not exist throws by default. That diffe
 | The path points to the other kind of entry, with `ignoreNotFound: true` | <xref:System.IO.IOException> | <xref:System.IO.IOException> | Ignored |
 
 For files and for directories on Unix, what is ignored is the same as what `Delete` ignores: an entry that does not exist in a parent directory that does. On Windows, the existence of the directory is all that a flush checks, so with `ignoreNotFound: true` nothing is checked and no system call is made.
-
-</div>

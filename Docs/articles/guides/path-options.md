@@ -1,5 +1,3 @@
-<div class="article">
-
 # Choosing Path Options
 
 <xref:Singulink.IO.PathOptions> is a flags enum that controls how strictly parsing validates path strings. Every parse method, every <xref:Singulink.IO.IDirectoryPath.CombineDirectory*?displayProperty=nameWithType> / <xref:Singulink.IO.IDirectoryPath.CombineFile*?displayProperty=nameWithType> overload that takes a string, and every extension-related method accepts a <xref:Singulink.IO.PathOptions> value, and each uses <xref:Singulink.IO.PathOptions.NoUnfriendlyNames> when you give none. That default protects you from path strings that are technically valid in some file systems but reliably cause trouble in real-world code. Loosen it only when you have a clear reason.
@@ -125,5 +123,3 @@ Continue with these related guides:
 - [Accepting Paths From Users](accepting-user-paths.md): the options for text that a user or a request supplies.
 - [Parsing Paths](parsing-paths.md): where <xref:Singulink.IO.PathOptions> is applied.
 - [Windows, Unix and Portable Paths](path-formats.md): formats interact with options (e.g. <xref:Singulink.IO.PathOptions.PathFormatDependent?displayProperty=nameWithType>).
-
-</div>

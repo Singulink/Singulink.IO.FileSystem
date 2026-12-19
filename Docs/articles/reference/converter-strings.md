@@ -1,5 +1,3 @@
-<div class="article">
-
 # Path Strings in Converters and JSON
 
 This page gives the exact rules by which the type converters and the `System.Text.Json` converters read paths from strings and write them as strings. For how to use them, see [Paths in Configuration and JSON](../guides/type-converters.md).
@@ -107,5 +105,3 @@ The `System.Text.Json` converters write and read paths with the same defaults an
 | A path in a property, collection element or dictionary value of type `object` | Written as a string, since the converters are attached to the library's path classes as well. Reading such a value gives what the serializer reads for `object` (a <xref:System.Text.Json.JsonElement>), not a path. |
 
 For example, an invalid value of a `Directory` property fails with the message `Invalid absolute directory path 'data\uploads': Path is not an absolute path.` and the path `$.Directory`.
-
-</div>

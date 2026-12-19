@@ -1,5 +1,3 @@
-<div class="article">
-
 # Working with Files
 
 File operations live on <xref:Singulink.IO.IAbsoluteFilePath>. Relative file paths can describe a file but cannot perform I/O; combine them with an absolute directory first (see [Combining and Navigating Paths](combining-and-navigating.md)).
@@ -315,5 +313,3 @@ File work usually goes hand in hand with these topics:
 - [Working with Directories](directory-operations.md): many file workflows start by creating a directory.
 - [Searching and Enumeration](searching-and-enumeration.md): find the files you want to operate on.
 - [Handling Errors](exception-handling.md): catch I/O errors cleanly.
-
-</div>

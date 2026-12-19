@@ -1,6 +1,4 @@
-﻿<div class="article">
-
-# How Paths Work
+﻿# How Paths Work
 
 The whole library rests on a few ideas: a path has one of four types, a string becomes a path once, only an absolute path touches the disk, and a path has three strings for three jobs. This page explains each, so that the rest of the guides read as details.
 
@@ -123,5 +121,3 @@ With the model in hand, these are the pages most readers need next:
 - [Handling Errors](exception-handling.md): what parsing and I/O throw, and how to catch it.
 - [Parsing Paths](parsing-paths.md): every way to turn a string into a path.
 - [Working with Files](file-operations.md): opening, copying, moving and deleting files.
-
-</div>

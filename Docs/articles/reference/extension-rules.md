@@ -1,5 +1,3 @@
-<div class="article">
-
 # Extension Rules
 
 This page gives the exact rules of the extension members of <xref:Singulink.IO.IFilePath>: which extensions they take, what an empty extension does, how the new file name is checked, and what a successful call guarantees. For how to use them, see [File Names and Extensions](../guides/file-names-and-extensions.md).
@@ -116,5 +114,3 @@ bool hasMulti = longer.HasMultiExtension(x);                // true
 bool matched = longer.GetMultiExtension(x) == x;            // true
 bool removed = longer.RemoveMultiExtension(x) == path;      // true: gives back path
 ```
-
-</div>

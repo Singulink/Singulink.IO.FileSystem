@@ -1,5 +1,3 @@
-<div class="article">
-
 # Getting Started
 
 **Singulink.IO.FileSystem** provides strongly-typed file and directory paths together with reliable, cross-platform file system access for .NET. It encodes your intent in the type system and keeps parsing explicit and separate from I/O. That removes whole categories of bugs that `System.IO` has: silent path modification, file/directory confusion, inconsistent exceptions and cross-platform mismatches. This article walks you through installation, the core concepts and a small end-to-end example.
@@ -112,5 +110,3 @@ These are the pages most readers need next:
 - [Handling Errors](exception-handling.md): what parsing and I/O throw, and how to catch it.
 - [Working with Files](file-operations.md): opening, copying, moving, deleting and flushing files.
 - [Problems with System.IO](../system.io/problems-with-system-io.md): what is broken in `System.IO` and why, if you are coming from it.
-
-</div>

@@ -1,5 +1,3 @@
-<div class="article">
-
 # Searching and Enumeration
 
 Every absolute directory exposes a complete set of twelve enumeration methods that differ in what they return and which kinds of entries they include. All of them return <xref:System.Collections.Generic.IEnumerable`1> and stream lazily; iteration touches the file system as you go.
@@ -193,5 +191,3 @@ Two guides pair closely with enumeration:
 
 - [Reading Metadata in One Call](cached-entry-info.md): make the most of the `*Info` variants.
 - [Handling Errors](exception-handling.md): handle search-time errors cleanly.
-
-</div>

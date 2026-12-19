@@ -1,5 +1,3 @@
-<div class="article">
-
 # Upgrading to 3.0
 
 This guide covers upgrading an app from 2.x to 3.0. The one breaking change should have zero to minimal impact for most apps.
@@ -37,5 +35,3 @@ These additions need no changes to existing code:
 | <xref:Singulink.IO.IAbsoluteDirectoryPath.GetInfo*?displayProperty=nameWithType> overloads that take a relative path and resolve the entry under the directory in one call | [From a Relative Sub-Path](../guides/cached-entry-info.md#from-a-relative-sub-path) |
 | <xref:Singulink.IO.IAbsoluteDirectoryPath.MoveTo*?displayProperty=nameWithType> | [Moving Directories](../guides/directory-operations.md#moving-directories) |
 | <xref:Singulink.IO.SystemExtensions.ToCachedInfo*?displayProperty=nameWithType> on <xref:System.IO.FileInfo>, <xref:System.IO.DirectoryInfo> and <xref:System.IO.FileSystemInfo>, and <xref:Singulink.IO.SystemExtensions.ToPath*?displayProperty=nameWithType> on <xref:System.IO.FileSystemInfo>, which returns the path type that matches the info | [Moving From System.IO](../system.io/interop-and-migration.md#fileinfo--directoryinfo--paths) |
-
-</div>

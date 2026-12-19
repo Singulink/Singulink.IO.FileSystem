@@ -1,5 +1,3 @@
-<div class="article">
-
 # Paths in Configuration and JSON
 
 Path properties work in options classes, configuration files and JSON with no setup. The path interfaces carry a <xref:System.ComponentModel.TypeConverter> (attached with <xref:System.ComponentModel.TypeConverterAttribute>) and a `System.Text.Json` converter, so the configuration binder and the JSON serializer turn strings into paths and paths back into strings.
@@ -139,5 +137,3 @@ string text = converter.ConvertToInvariantString(dir)!;                         
 ## Path Formats
 
 The converters read strings in the format of the platform the app runs on. They write absolute paths as their <xref:Singulink.IO.IPath.PathDisplay>, and relative paths in the universal format. [Path Strings in Converters and JSON](../reference/converter-strings.md) gives the rules for each platform, the error messages, and which written paths read back.
-
-</div>

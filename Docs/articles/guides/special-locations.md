@@ -1,6 +1,4 @@
-﻿<div class="article">
-
-# Special Locations
+﻿# Special Locations
 
 Most applications need to resolve a handful of well-known paths: the application base, the current working directory, the temp folder, OS-defined special folders (Documents, AppData, etc.) and the location of a loaded assembly. The library exposes these as static helpers on <xref:Singulink.IO.DirectoryPath> and <xref:Singulink.IO.FilePath> that return strongly-typed, ready-to-use absolute paths.
 
@@ -97,5 +95,3 @@ With a location in hand, these guides cover what comes next:
 
 - [Working with Files](file-operations.md) and [Working with Directories](directory-operations.md): what to do once you have a path.
 - [Drive and Disk Information](drive-and-disk-info.md): query disk space and drive type from any absolute directory.
-
-</div>

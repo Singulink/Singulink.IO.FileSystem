@@ -1,5 +1,3 @@
-<div class="article">
-
 # Moving From System.IO
 
 This article is a practical guide for code that already uses `System.IO`. You may be migrating an existing application, or depend on a third-party library that takes <xref:System.String>, <xref:System.IO.FileInfo> or <xref:System.IO.DirectoryInfo> parameters. The library is designed to coexist with `System.IO`, so you can adopt it incrementally.
@@ -183,5 +181,3 @@ Two guides go deeper on the ideas used here:
 
 - [Windows, Unix and Portable Paths](../guides/path-formats.md): the difference between <xref:Singulink.IO.IPath.PathDisplay?displayProperty=nameWithType>, <xref:Singulink.IO.IAbsolutePath.PathExport?displayProperty=nameWithType> and <xref:Singulink.IO.IPath.ToString*?displayProperty=nameWithType>.
 - [Handling Errors](../guides/exception-handling.md): replace `System.IO` catch ladders with the cleaner two-phase model.
-
-</div>

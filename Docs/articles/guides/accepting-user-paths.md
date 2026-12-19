@@ -1,5 +1,3 @@
-<div class="article">
-
 # Accepting Paths From Users
 
 Text from a user, a request or an uploaded archive can name a path that escapes the directory it belongs in, or a name that breaks other tools. This page shows how to turn such text into a path that stays where it should.
@@ -106,5 +104,3 @@ These pages go further:
 
 - [Choosing Path Options](path-options.md): every flag and when to use it.
 - [Combining and Navigating Paths](combining-and-navigating.md): building paths from the parsed result.
-
-</div>

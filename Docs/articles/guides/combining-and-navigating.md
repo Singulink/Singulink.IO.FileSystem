@@ -1,6 +1,4 @@
-﻿<div class="article">
-
-# Combining and Navigating Paths
+﻿# Combining and Navigating Paths
 
 Paths are immutable, so every "modification" returns a new path object. You build new paths from existing ones with the `+` operator, the combine methods on <xref:Singulink.IO.IDirectoryPath> (<xref:Singulink.IO.IDirectoryPath.Combine*>, <xref:Singulink.IO.IDirectoryPath.CombineDirectory*> and <xref:Singulink.IO.IDirectoryPath.CombineFile*>) and navigation members such as <xref:Singulink.IO.IPath.ParentDirectory?displayProperty=nameWithType> and <xref:Singulink.IO.IAbsolutePath.RootDirectory?displayProperty=nameWithType>. Every combination keeps the strong type: combining an absolute directory with a relative file produces an absolute file, and so on.
 
@@ -143,5 +141,3 @@ Once you can build paths, these guides cover what to do with them:
 
 - [File Names and Extensions](file-names-and-extensions.md): manipulate the trailing segment of a path.
 - [Working with Directories](directory-operations.md): once you've combined a path, do something with it.
-
-</div>

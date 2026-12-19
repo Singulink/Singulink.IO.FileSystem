@@ -1,5 +1,3 @@
-<div class="article">
-
 # Making Writes Survive a Crash
 
 Closing a stream does not put its data on the disk. It hands the data to the operating system, which writes it some time later. A power loss or an operating system crash before then loses it. This page shows how to write a file so that it is on the disk, under its name, when your code moves on.
@@ -97,5 +95,3 @@ A flush is only as good as the file system under it:
 - On Unix, some file systems, network mounts in particular, refuse to flush a directory. The library tolerates that: the call returns normally, and the names are only as durable as that file system makes them.
 
 [Flushing to Disk by Platform](../reference/flushing.md) gives the exact behaviour.
-
-</div>

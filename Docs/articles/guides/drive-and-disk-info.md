@@ -1,6 +1,4 @@
-﻿<div class="article">
-
-# Drive and Disk Information
+﻿# Drive and Disk Information
 
 The library does not have a "drive" concept. Drives are a Windows-centric idea, and they get the wrong answer in many real-world scenarios: UNC paths, Unix mount points, per-user quotas, drives mounted into a subdirectory. Instead, every <xref:Singulink.IO.IAbsoluteDirectoryPath> exposes disk-space and file-system metadata, so that it can answer the question for the actual location you care about.
 
@@ -96,5 +94,3 @@ These guides cover the locations you are likely to query:
 
 - [Special Locations](special-locations.md): <xref:Singulink.IO.DirectoryPath.GetMountingPoints*?displayProperty=nameWithType> is one of several "where am I" helpers.
 - [Working with Directories](directory-operations.md): once you've picked a location.
-
-</div>

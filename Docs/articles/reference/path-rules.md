@@ -1,5 +1,3 @@
-<div class="article">
-
 # Path Rules
 
 This page gives the exact rules that parsing applies to a path string, what each kind of path rejects, when two paths are equal, and how a path is checked against a set of path options. For how to parse, see [Parsing Paths](../guides/parsing-paths.md).
@@ -123,5 +121,3 @@ A path remembers what it is known to be valid for:
 - A parsed path is known to be valid for the options it was parsed with.
 - Paths derived from it (its parent directory, root directory, combined paths and paths with a changed extension) keep what is known about the names they share.
 - For any other path, such as a path from a directory listing, the path works out its validity the first time a check needs it, in one pass over the names, and remembers it for every later check.
-
-</div>

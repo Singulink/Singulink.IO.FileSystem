@@ -1,6 +1,4 @@
-﻿<div class="article">
-
-# Working with Directories
+﻿# Working with Directories
 
 Directory operations live on <xref:Singulink.IO.IAbsoluteDirectoryPath>. Like files, relative directory paths can describe a location but cannot perform I/O; combine them with an absolute base directory first. This article covers existence checks, creation, deletion, moving, flushing to disk and the small set of directory-specific properties. Enumeration has a page of its own, [Searching and Enumeration](searching-and-enumeration.md).
 
@@ -196,5 +194,3 @@ These guides extend what you can do with a directory:
 - [Searching and Enumeration](searching-and-enumeration.md): query the contents of a directory.
 - [Reading Metadata in One Call](cached-entry-info.md): work with consistent metadata snapshots.
 - [Drive and Disk Information](drive-and-disk-info.md): pre-flight free-space checks and drive metadata.
-
-</div>

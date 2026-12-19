@@ -1,5 +1,3 @@
-<div class="article">
-
 # Handling Errors
 
 The library keeps exception handling predictable: parsing throws <xref:System.ArgumentException>, and file system operations throw <xref:System.IO.IOException>. That separation lets you write tidy `try`/`catch` blocks. You never need `catch (Exception)` to round up the mix of unrelated exception types that `System.IO` throws.
@@ -176,5 +174,3 @@ The operations behind these exceptions are covered in:
 - [Parsing Paths](parsing-paths.md): the throwing and non-throwing parse methods.
 - [Working with Files](file-operations.md) and [Working with Directories](directory-operations.md): the operations covered by the I/O-side catches.
 - [Claiming Files and Directories](exclusive-moves.md): the operations that return their outcomes.
-
-</div>

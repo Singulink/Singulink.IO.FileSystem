@@ -1,5 +1,3 @@
-<div class="article">
-
 # Parsing Paths
 
 Every path in this library starts as a string that you parse into a strongly-typed object. You parse through one of two static gateway classes, <xref:Singulink.IO.FilePath> and <xref:Singulink.IO.DirectoryPath>. Parsing is the only step that validates a path string, and after it no method ever silently rewrites or "fixes" a path.
@@ -181,5 +179,3 @@ These guides cover the topics that parsing touches on:
 - [Choosing Path Options](path-options.md): fine-grained control over what counts as a valid path.
 - [Windows, Unix and Portable Paths](path-formats.md): Windows vs Unix vs Universal.
 - [Paths in Configuration and JSON](type-converters.md): creating paths from strings through type converters, JSON serialization and configuration binding.
-
-</div>

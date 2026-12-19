@@ -1,5 +1,3 @@
-<div class="article">
-
 # Reading Metadata in One Call
 
 <xref:Singulink.IO.CachedEntryInfo> is the library's replacement for <xref:System.IO.FileInfo> and <xref:System.IO.DirectoryInfo>. It captures a consistent snapshot of an entry's metadata in a single file system call, and its design fixes a handful of long-standing pitfalls in the `System.IO` equivalents.
@@ -164,5 +162,3 @@ Cached info shows up throughout these guides:
 
 - [Searching and Enumeration](searching-and-enumeration.md): the `*Info` variants are designed to pair with this article.
 - [Working with Files](file-operations.md) and [Working with Directories](directory-operations.md): the path-side counterparts.
-
-</div>

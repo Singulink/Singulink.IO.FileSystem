@@ -1,5 +1,3 @@
-<div class="article">
-
 # Problems with System.IO
 
 `System.IO` is the standard .NET API for file system access, and it's a minefield. Decades of accumulated quirks, platform inconsistencies and silent path mutations make it painfully hard to write code that works reliably across Windows and Unix, across user-supplied input, and across the long tail of real-world file system states. This article catalogues some of the most common pitfalls and pairs each one with a pointer to how this library addresses it.
@@ -170,5 +168,3 @@ Each group of guides starts with the page to read first:
 - [Parsing Paths](../guides/parsing-paths.md): the first page on working with paths.
 - [Working with Files](../guides/file-operations.md): the first page on working with the file system.
 - [Moving From System.IO](interop-and-migration.md): how to move existing `System.IO` code over, one boundary at a time.
-
-</div>

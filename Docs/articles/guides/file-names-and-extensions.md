@@ -1,6 +1,4 @@
-﻿<div class="article">
-
-# File Names and Extensions
+﻿# File Names and Extensions
 
 Every path has a <xref:Singulink.IO.IPath.Name?displayProperty=nameWithType>: the final segment of the path. File paths additionally split that name into a base portion and an extension. The library's helpers read those parts and derive new file paths with a different extension, and they always validate the result against the path's <xref:Singulink.IO.PathFormat> and <xref:Singulink.IO.PathOptions>.
 
@@ -241,5 +239,3 @@ These guides pick up where renaming leaves off:
 
 - [Combining and Navigating Paths](combining-and-navigating.md): combine works hand-in-hand with renaming.
 - [Working with Files](file-operations.md): apply renames with <xref:Singulink.IO.IAbsoluteFilePath.MoveTo*?displayProperty=nameWithType>.
-
-</div>

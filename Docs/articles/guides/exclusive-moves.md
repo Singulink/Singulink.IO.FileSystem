@@ -1,5 +1,3 @@
-<div class="article">
-
 # Claiming Files and Directories
 
 When several workers or processes compete for the same file, exactly one of them must win. This page shows the operations for that: moves that only one party can make, a file that only one party can create, and a delete that tells "already gone" from "something is wrong". An app that is the only user of its files does not need these operations.
@@ -193,5 +191,3 @@ These pages go with this one:
 
 - [Making Writes Survive a Crash](durable-writes.md): none of these operations flush to disk.
 - [Move, Create and Delete Results](../reference/operation-results.md): the exact outcomes.
-
-</div>
